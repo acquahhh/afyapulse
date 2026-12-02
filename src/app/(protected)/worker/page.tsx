@@ -1,4 +1,5 @@
 import { StatCard } from "@/components/app-shell";
+import { AlertList, ALERT_SELECT, type AlertRow } from "@/components/alert-list";
 import { PatientList } from "@/components/patient-list";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -9,7 +10,7 @@ export default async function WorkerDashboard() {
   // RLS returns only patients actively assigned to this worker.
   const [patients, openAlerts] = await Promise.all([
     supabase.from("patients").select("id, full_name, preferred_language, status").order("full_name"),
-    supabase.from("alerts").select("*", { count: "exact", head: true }).eq("status", "open"),
+    supabase.from("alerts").select(ALERT_SELECT).eq("status", "open").order("created_at", { ascending: false }).limit(200),
   ]);
 
   return (
@@ -17,9 +18,10 @@ export default async function WorkerDashboard() {
       <h1 className="text-2xl font-semibold">My patients</h1>
       <div className="grid gap-4 sm:grid-cols-2">
         <StatCard label="Assigned patients" value={patients.data?.length ?? 0} />
-        <StatCard label="Open alerts" value={openAlerts.count ?? 0} />
+        <StatCard label="Open alerts" value={new Set((openAlerts.data ?? []).map((a) => a.call_id)).size} />
       </div>
-      <PatientList patients={patients.data ?? []} />
+      <AlertList alerts={(openAlerts.data ?? []) as unknown as AlertRow[]} basePath="/worker" />
+      <PatientList patients={patients.data ?? []} basePath="/worker" />
     </div>
   );
 }

@@ -33,6 +33,16 @@ Open http://localhost:3000. Demo accounts (local only), password `AfyaPulse-dev-
 | admin1@afyapulse.test | Hospital admin (Kigali Central) |
 | worker1a@afyapulse.test | Healthcare worker |
 
+## Try a round of check-in calls (mock, no real phone calls)
+
+Add `SUPABASE_SERVICE_ROLE_KEY` (the "Secret" key from `npx supabase status`) and a `CRON_SECRET` to `.env.local`, then:
+
+```bash
+npm run calls:run -- --now
+```
+
+This calls every consenting patient once for this week with pretend answers. Log in as `worker1a@afyapulse.test` to see the alerts. Run `npm run db:reset` to start over.
+
 ## Checks
 
 | Command | What it checks |
@@ -41,4 +51,4 @@ Open http://localhost:3000. Demo accounts (local only), password `AfyaPulse-dev-
 | `npm run lint` | ESLint |
 | `npm test` | Unit tests (risk engine, route rules) |
 | `npm run db:test` | Database tests: RLS and integrity rules |
-| `npm run test:e2e` | Browser tests: login and role-protected routes |
+| `npm run test:e2e` | Browser tests: login, role-protected routes, call flow |

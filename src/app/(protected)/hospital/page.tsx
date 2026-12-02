@@ -1,4 +1,5 @@
 import { StatCard } from "@/components/app-shell";
+import { AlertList, ALERT_SELECT, type AlertRow } from "@/components/alert-list";
 import { PatientList } from "@/components/patient-list";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +12,7 @@ export default async function HospitalDashboard() {
     supabase.from("hospitals").select("name").maybeSingle(),
     supabase.from("patients").select("id, full_name, preferred_language, status").order("full_name"),
     supabase.from("profiles").select("*", { count: "exact", head: true }).eq("role", "healthcare_worker"),
-    supabase.from("alerts").select("*", { count: "exact", head: true }).eq("status", "open"),
+    supabase.from("alerts").select(ALERT_SELECT).eq("status", "open").order("created_at", { ascending: false }).limit(200),
   ]);
 
   return (
@@ -20,9 +21,10 @@ export default async function HospitalDashboard() {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Patients" value={patients.data?.length ?? 0} />
         <StatCard label="Healthcare workers" value={workers.count ?? 0} />
-        <StatCard label="Open alerts" value={openAlerts.count ?? 0} />
+        <StatCard label="Open alerts" value={new Set((openAlerts.data ?? []).map((a) => a.call_id)).size} />
       </div>
-      <PatientList patients={patients.data ?? []} />
+      <AlertList alerts={(openAlerts.data ?? []) as unknown as AlertRow[]} basePath="/hospital" />
+      <PatientList patients={patients.data ?? []} basePath="/hospital" />
     </div>
   );
 }

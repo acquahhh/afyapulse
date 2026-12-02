@@ -54,8 +54,26 @@ questions, and sends structured results and alerts to their hospital.
   sign-up), role-protected routes `/admin`, `/hospital`, `/worker` enforced in `src/proxy.ts`
   (Next 16's renamed middleware) AND in each area's layout via `requireRole()`. Basic
   dashboards per role. Local demo accounts in `supabase/seed.sql`. Playwright e2e in `e2e/`.
-- NOT BUILT: full dashboards (patient enrolment, alert triage), weekly call scheduler,
-  mock call engine, LLM extraction, notifications (Brevo).
+- DONE (Slice 3, Dec 2026): automated weekly check-in calls, end to end in mock mode.
+  - The SYSTEM calls patients (staff never place calls). Questions: medicine adherence,
+    medicine supply + why it is hard to get, will they attend the next appointment + what
+    might stop them, an open spoken answer, callback request. Stored in `question_templates`
+    (en + rw; rw rows have `needs_review = true` until a native speaker checks them).
+  - Keypad (DTMF) answers map to facts without AI. Only the open spoken answer goes to the
+    LLM (`VoiceAnswerExtractor`, mock = keywords). `src/lib/calls/urgent.ts` is a
+    deterministic urgent-phrase net that runs regardless of the LLM.
+  - `src/lib/calls/script.ts`: pure call-script state machine (reusable for live webhooks).
+  - `src/lib/calls/engine.ts`: runCall / runDueCalls. DB functions in `0003_call_flow.sql`:
+    `enqueue_due_calls` (consent-gated, once per ISO week, retries), `claim_due_calls`,
+    `record_call_result` (atomic; routes alerts to the patient's worker). Service role only.
+  - Calls are recorded only with a `call_recording` consent.
+  - Triggers: `POST/GET /api/cron/calls` (Bearer CRON_SECRET) and `npm run calls:run [-- --now]`.
+  - Worker/hospital dashboards show open alerts; `/worker|hospital/patients/[id]` shows calls.
+- NOT BUILT: patient enrolment UI, alert triage (acknowledge/resolve), live telephony
+  (Africa's Talking), live LLM (Groq or Claude), Kinyarwanda speech, notifications (Brevo).
+- Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Groq or Claude
+  behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.
+  MVP uses pre-recorded prompts + keypad answers. Do NOT use Tavily (web search; privacy).
 - Plan: 24 phases total, built in small verified slices.
 
 ## How to work in this repo
