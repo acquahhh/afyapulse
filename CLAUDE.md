@@ -75,7 +75,14 @@ questions, and sends structured results and alerts to their hospital.
   in the same transaction. Staff can no longer UPDATE alerts directly. UI: triage form and
   notes history per call on the patient page; dashboards list open + acknowledged alerts.
   `npm run test:e2e` RESETS the local DB first (e2e/global-setup.ts).
-- NOT BUILT: patient enrolment UI, live telephony
+- DONE (Slice 5, Dec 2026): patient enrolment. `0005_enrolment.sql`: `enroll_patient(jsonb)`
+  (hospital admin -> always own hospital; requires call consent + >=1 condition; creates
+  patient, conditions, assignment, consents, weekly schedule, appointment, audit entry),
+  `reassign_patient` (admins; open alerts follow), `withdraw_consent` (any staff with access;
+  withdrawing call consent cancels scheduled calls). Phone input normalised to E.164 with
+  Rwanda default (`src/lib/patients/phone.ts`). UI: `/hospital/patients/new` and a
+  "Care settings" panel on the patient page.
+- NOT BUILT: staff/user management UI, editing patient details/medications, live telephony
   (Africa's Talking), live LLM (Groq or Claude), Kinyarwanda speech, notifications (Brevo).
 - Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Groq or Claude
   behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.
