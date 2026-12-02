@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PriorityBadge } from "@/components/priority-badge";
+import { ReassignForm, WithdrawConsentButton } from "@/components/care-settings";
 import { TriageForm } from "@/components/triage-form";
 import { createClient } from "@/lib/supabase/server";
 import { ALERT_LABEL, ANSWER_LABEL, CALL_STATUS_LABEL, label, QUESTION_LABEL } from "@/lib/labels";
@@ -35,12 +36,20 @@ interface CallRow {
 }
 
 /** Patient record + call history. RLS decides whether the viewer may see it. */
-export async function PatientDetail({ patientId, backHref }: { patientId: string; backHref: string }) {
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const CONSENT_LABEL: Record<string, string> = {
+  automated_calls: "Weekly automated calls",
+  call_recording: "Call recording",
+  data_processing: "Sharing answers with the care team",
+  voice_cloning: "Voice cloning",
+};
+
+export async function PatientDetail({ patientId, backHref, canManage = false }: { patientId: string; backHref: string; canManage?: boolean }) {
   const supabase = await createClient();
   const { data: patient } = await supabase
     .from("patients")
     .select(
-      "id, full_name, phone, preferred_language, status, hospital:hospitals(name, timezone), patient_conditions(condition_code), medications(name, dose, frequency, is_active), appointments(scheduled_at, status)",
+      "id, full_name, phone, preferred_language, status, hospital:hospitals(name, timezone), patient_conditions(condition_code), medications(name, dose, frequency, is_active), appointments(scheduled_at, status), patient_assignments(is_active, worker:profiles(id, full_name)), call_schedules(day_of_week, local_time, is_active), consents(consent_type, granted, revoked_at, granted_at)",
     )
     .eq("id", patientId)
     .maybeSingle();
@@ -53,6 +62,22 @@ export async function PatientDetail({ patientId, backHref }: { patientId: string
   const nextAppt = many(patient.appointments as OneOrMany<{ scheduled_at: string; status: string }>)
     .filter((a) => a.status === "scheduled" && a.scheduled_at > new Date().toISOString())
     .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))[0];
+
+  const assignment = many(patient.patient_assignments as OneOrMany<{ is_active: boolean; worker: OneOrMany<{ id: string; full_name: string }> }>)
+    .find((a) => a.is_active);
+  const worker = assignment ? one(assignment.worker) : null;
+  const schedule = many(patient.call_schedules as OneOrMany<{ day_of_week: number; local_time: string; is_active: boolean }>).find((c) => c.is_active);
+  const consents = many(patient.consents as OneOrMany<{ consent_type: string; granted: boolean; revoked_at: string | null; granted_at: string }>)
+    .filter((c) => c.consent_type in CONSENT_LABEL && c.consent_type !== "voice_cloning")
+    .sort((a, b) => a.consent_type.localeCompare(b.consent_type) || b.granted_at.localeCompare(a.granted_at));
+  // Newest record per consent type (consents are sorted newest first within each type).
+  const latestByType = new Map<string, (typeof consents)[number]>();
+  for (const c of consents) if (!latestByType.has(c.consent_type)) latestByType.set(c.consent_type, c);
+  const latestConsent = [...latestByType.values()];
+  const callsActive = latestConsent.some((c) => c.consent_type === "automated_calls" && c.granted && !c.revoked_at);
+  const workers = canManage
+    ? ((await supabase.from("profiles").select("id, full_name").eq("role", "healthcare_worker").eq("is_active", true).order("full_name")).data ?? [])
+    : [];
 
   const { data: callData } = await supabase
     .from("calls")
@@ -85,6 +110,42 @@ export async function PatientDetail({ patientId, backHref }: { patientId: string
           <p className="mt-1 text-muted-foreground">Current medicines (recorded by clinicians):</p>
           <ul className="list-inside list-disc">
             {meds.length ? meds.map((m) => <li key={m.name}>{[m.name, m.dose, m.frequency].filter(Boolean).join(" · ")}</li>) : <li>none recorded</li>}
+          </ul>
+        </div>
+      </section>
+
+      <section className="bg-background grid gap-4 rounded-xl border p-4 text-sm sm:grid-cols-3" data-testid="care-settings">
+        <div className="grid content-start gap-1">
+          <h2 className="font-medium">Healthcare worker</h2>
+          <p data-testid="assigned-worker">{worker?.full_name ?? "Not assigned"}</p>
+          {canManage ? <ReassignForm patientId={patient.id} currentWorkerId={worker?.id ?? null} workers={workers} /> : null}
+        </div>
+        <div className="grid content-start gap-1">
+          <h2 className="font-medium">Weekly call</h2>
+          <p data-testid="call-slot">
+            {!callsActive
+              ? "Stopped (no consent)"
+              : schedule
+                ? `${DAYS[schedule.day_of_week]}s at ${schedule.local_time.slice(0, 5)}`
+                : "No call time set"}
+          </p>
+        </div>
+        <div className="grid content-start gap-1">
+          <h2 className="font-medium">Consent</h2>
+          <ul className="grid gap-1" data-testid="consents">
+            {latestConsent.map((c) => {
+              const active = c.granted && !c.revoked_at;
+              return (
+                <li key={c.consent_type} className="flex flex-wrap items-center gap-2">
+                  <span className={active ? "" : "text-muted-foreground line-through"}>{CONSENT_LABEL[c.consent_type]}</span>
+                  {active && (c.consent_type === "automated_calls" || c.consent_type === "call_recording") ? (
+                    <WithdrawConsentButton patientId={patient.id} consentType={c.consent_type} label={CONSENT_LABEL[c.consent_type] ?? c.consent_type} />
+                  ) : null}
+                  {!active ? <span className="text-muted-foreground text-xs">withdrawn</span> : null}
+                </li>
+              );
+            })}
+            {latestConsent.length === 0 ? <li className="text-muted-foreground">None recorded</li> : null}
           </ul>
         </div>
       </section>

@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { StatCard } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
 import { AlertList, ALERT_SELECT, type AlertRow } from "@/components/alert-list";
 import { PatientList } from "@/components/patient-list";
 import { requireRole } from "@/lib/auth/session";
@@ -17,7 +19,12 @@ export default async function HospitalDashboard() {
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold">{hospital.data?.name ?? "Your hospital"}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{hospital.data?.name ?? "Your hospital"}</h1>
+        <Button asChild>
+          <Link href="/hospital/patients/new">Enrol patient</Link>
+        </Button>
+      </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Patients" value={patients.data?.length ?? 0} />
         <StatCard label="Healthcare workers" value={workers.count ?? 0} />
