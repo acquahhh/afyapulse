@@ -43,6 +43,16 @@ npm run calls:run -- --now
 
 This calls every consenting patient once for this week with pretend answers. Log in as `worker1a@afyapulse.test` to see the alerts. Run `npm run db:reset` to start over.
 
+## Use Claude to read the spoken answer (optional)
+
+By default (`AI_PROVIDER=mock`) the spoken answer is read with simple keyword matching, which is free.
+To use Claude, create an API key at console.anthropic.com (API usage is billed separately from a Claude Pro plan),
+then in `.env.local` set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=...`. Try it:
+
+```bash
+npm run ai:try -- "I have had chest pain since yesterday"
+```
+
 ## Checks
 
 | Command | What it checks |

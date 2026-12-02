@@ -1,3 +1,4 @@
+import { ClaudeVoiceAnswerExtractor } from "@/lib/ai/claude";
 import { MockVoiceAnswerExtractor } from "@/lib/ai/mock";
 import type { VoiceAnswerExtractor } from "@/lib/ai/types";
 import { getVoiceProviderMode } from "@/lib/telephony/mock";
@@ -15,6 +16,10 @@ export function getCallDialer(env: Env = process.env): CallDialer {
 
 export function getVoiceExtractor(env: Env = process.env): VoiceAnswerExtractor {
   const provider = env.AI_PROVIDER ?? "mock";
-  if (provider !== "mock") throw new Error(`AI_PROVIDER=${provider} is not set up yet. Use AI_PROVIDER=mock.`);
-  return new MockVoiceAnswerExtractor();
+  if (provider === "mock") return new MockVoiceAnswerExtractor();
+  if (provider === "anthropic") {
+    if (!env.ANTHROPIC_API_KEY) throw new Error("AI_PROVIDER=anthropic needs ANTHROPIC_API_KEY in .env.local (server only).");
+    return new ClaudeVoiceAnswerExtractor();
+  }
+  throw new Error(`Unknown AI_PROVIDER=${provider}. Use "mock" or "anthropic".`);
 }
