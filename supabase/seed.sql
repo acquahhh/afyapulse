@@ -72,3 +72,33 @@ insert into public.patient_assignments (patient_id, worker_id) values
   ('d0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000004'),
   ('d0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000005'),
   ('d0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000006');
+
+-- Consent to automated calls (all demo patients) and to call recording (all but Peter).
+insert into public.consents (subject, patient_id, consent_type, granted, method, recorded_by) values
+  ('patient', 'd0000000-0000-0000-0000-000000000001', 'automated_calls', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000004'),
+  ('patient', 'd0000000-0000-0000-0000-000000000002', 'automated_calls', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000004'),
+  ('patient', 'd0000000-0000-0000-0000-000000000003', 'automated_calls', true, 'written', 'c0000000-0000-0000-0000-000000000005'),
+  ('patient', 'd0000000-0000-0000-0000-000000000004', 'automated_calls', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000006'),
+  ('patient', 'd0000000-0000-0000-0000-000000000001', 'call_recording', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000004'),
+  ('patient', 'd0000000-0000-0000-0000-000000000002', 'call_recording', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000004'),
+  ('patient', 'd0000000-0000-0000-0000-000000000004', 'call_recording', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000006');
+
+-- Weekly call: Tuesdays 10:00 hospital time.
+insert into public.call_schedules (patient_id, day_of_week, local_time) values
+  ('d0000000-0000-0000-0000-000000000001', 2, '10:00'),
+  ('d0000000-0000-0000-0000-000000000002', 2, '10:00'),
+  ('d0000000-0000-0000-0000-000000000003', 2, '10:00'),
+  ('d0000000-0000-0000-0000-000000000004', 2, '10:00');
+
+-- Upcoming appointments (the call asks about these).
+insert into public.appointments (patient_id, scheduled_at) values
+  ('d0000000-0000-0000-0000-000000000001', now() + interval '10 days'),
+  ('d0000000-0000-0000-0000-000000000002', now() + interval '6 days'),
+  ('d0000000-0000-0000-0000-000000000003', now() + interval '14 days');
+
+insert into public.medications (patient_id, name, dose, frequency) values
+  ('d0000000-0000-0000-0000-000000000001', 'Amlodipine', '5 mg', 'once daily'),
+  ('d0000000-0000-0000-0000-000000000002', 'Metformin', '500 mg', 'twice daily'),
+  ('d0000000-0000-0000-0000-000000000003', 'Amlodipine', '10 mg', 'once daily'),
+  ('d0000000-0000-0000-0000-000000000003', 'Metformin', '850 mg', 'twice daily'),
+  ('d0000000-0000-0000-0000-000000000004', 'Hydrochlorothiazide', '25 mg', 'once daily');

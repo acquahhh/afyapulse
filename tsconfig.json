@@ -33,6 +33,7 @@
     ]
   },
   "include": [
+    "scripts/**/*.ts",
     "e2e/**/*.ts",
     "playwright.config.ts",
     "next-env.d.ts",

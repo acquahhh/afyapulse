@@ -8,6 +8,9 @@ import type { CheckInExtraction, Symptom } from "./schema";
  * defaults and must be reviewed and signed off by the partner clinicians.
  */
 
+/** Stored with every assessment so results can be traced to the rules that produced them. */
+export const ENGINE_VERSION = "2026.12.1";
+
 export const PRIORITIES = ["routine", "follow_up", "urgent", "emergency"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
@@ -21,6 +24,9 @@ export const ALERT_TYPES = [
   "symptom_reported",
   "callback_requested",
   "comprehension_issue",
+  "appointment_at_risk",
+  "medication_access_issue",
+  "manual_review",
 ] as const;
 export type AlertType = (typeof ALERT_TYPES)[number];
 
@@ -87,7 +93,21 @@ export function assessRisk(x: CheckInExtraction): RiskAssessment {
   // Medication adherence: report only, never advise a change.
   if (x.medication_adherence === "stopped") raise("urgent", "medication_nonadherence", "Patient reports stopping medication");
   else if (x.medication_adherence === "missed_most" || x.medication_adherence === "missed_some")
-    raise("follow_up", "medication_nonadherence", `Adherence: ${x.medication_adherence}`);
+    raise("follow_up", "medication_nonadherence", `Missed medicine: ${x.medication_adherence.replaceAll("_", " ")}`);
+
+  // Medication access: report only. The system never advises on doses or alternatives.
+  if (x.medication_supply === "run_out") {
+    raise("urgent", "medication_access_issue", `Patient has run out of medication${barrierText(x.medication_access_barriers)}`);
+  } else if (x.medication_supply === "running_low") {
+    raise("follow_up", "medication_access_issue", `Medication running low${barrierText(x.medication_access_barriers)}`);
+  }
+
+  // Appointment attendance
+  if (x.appointment_attendance === "will_not_attend") {
+    raise("follow_up", "appointment_at_risk", `Patient says they will not attend the next appointment${barrierText(x.appointment_barriers)}`);
+  } else if (x.appointment_attendance === "unsure") {
+    raise("follow_up", "appointment_at_risk", `Patient is unsure about attending the next appointment${barrierText(x.appointment_barriers)}`);
+  }
 
   if (x.side_effects_reported) raise("follow_up", "side_effects", "Patient reports side effects");
   if (x.patient_requested_callback) raise("follow_up", "callback_requested", "Patient asked for a callback");
@@ -100,4 +120,8 @@ export function assessRisk(x: CheckInExtraction): RiskAssessment {
     RANK[priority] >= RANK.urgent;
 
   return { priority, escalateToHuman, alertTypes: [...alerts], reasons };
+}
+
+function barrierText(barriers: readonly string[]): string {
+  return barriers.length ? ` (reason: ${barriers.map((b) => b.replaceAll("_", " ")).join(", ")})` : "";
 }

@@ -1,5 +1,12 @@
 import { defineConfig } from "@playwright/test";
 
+// Load .env.local (CRON_SECRET etc.) for the tests themselves.
+try {
+  process.loadEnvFile(".env.local");
+} catch {
+  // file is optional
+}
+
 // Requires local Supabase running with the demo seed (`npm run db:reset`).
 export default defineConfig({
   testDir: "e2e",

@@ -1,0 +1,110 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { CONDITIONS } from "@/lib/risk/schema";
+import type { AnswerType, QuestionTemplate } from "./script";
+import type { CallJob, CallRepository, CallResult, Condition } from "./types";
+
+const isCondition = (c: unknown): c is Condition => (CONDITIONS as readonly unknown[]).includes(c);
+
+function check<T>(res: { data: T; error: { message: string } | null }, what: string): T {
+  if (res.error) throw new Error(`${what}: ${res.error.message}`);
+  return res.data;
+}
+
+/** CallRepository backed by Supabase. Must be given a service-role client. */
+export class SupabaseCallRepository implements CallRepository {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async enqueueDueCalls(now: Date, ignoreSchedule: boolean): Promise<number> {
+    const data = check(
+      await this.db.rpc("enqueue_due_calls", { p_now: now.toISOString(), p_ignore_schedule: ignoreSchedule }),
+      "enqueue_due_calls",
+    );
+    return Number(data ?? 0);
+  }
+
+  async claimDueCalls(now: Date, limit: number): Promise<string[]> {
+    const data = check(await this.db.rpc("claim_due_calls", { p_now: now.toISOString(), p_limit: limit }), "claim_due_calls");
+    return ((data ?? []) as unknown[]).map((row) =>
+      typeof row === "string" ? row : String((row as Record<string, unknown>).claim_due_calls),
+    );
+  }
+
+  async loadJob(callId: string): Promise<CallJob> {
+    const call = check(
+      await this.db
+        .from("calls")
+        .select("id, patient_id, language_code, patient:patients(phone, hospital:hospitals(name, timezone), patient_conditions(condition_code))")
+        .eq("id", callId)
+        .single(),
+      "load call",
+    ) as unknown as {
+      id: string;
+      patient_id: string;
+      language_code: string;
+      patient: { phone: string; hospital: { name: string; timezone: string }; patient_conditions: { condition_code: string }[] };
+    };
+
+    const [appointment, consent, templates] = await Promise.all([
+      this.db
+        .from("appointments")
+        .select("scheduled_at")
+        .eq("patient_id", call.patient_id)
+        .eq("status", "scheduled")
+        .gt("scheduled_at", new Date().toISOString())
+        .order("scheduled_at")
+        .limit(1)
+        .maybeSingle(),
+      this.db
+        .from("consents")
+        .select("id")
+        .eq("patient_id", call.patient_id)
+        .eq("consent_type", "call_recording")
+        .eq("granted", true)
+        .is("revoked_at", null)
+        .limit(1)
+        .maybeSingle(),
+      this.loadTemplates(call.language_code),
+    ]);
+
+    const conditions = call.patient.patient_conditions.map((c) => c.condition_code).filter(isCondition);
+    return {
+      callId: call.id,
+      patientId: call.patient_id,
+      phone: call.patient.phone,
+      languageCode: call.language_code,
+      conditions: conditions.length ? conditions : ["hypertension"],
+      hospitalName: call.patient.hospital.name,
+      timezone: call.patient.hospital.timezone,
+      nextAppointmentAt: (check(appointment, "load appointment") as { scheduled_at: string } | null)?.scheduled_at ?? null,
+      recordingConsent: Boolean(check(consent, "load consent")),
+      templates,
+    };
+  }
+
+  private async loadTemplates(languageCode: string): Promise<QuestionTemplate[]> {
+    const load = async (lang: string) =>
+      check(
+        await this.db
+          .from("question_templates")
+          .select("question_key, answer_type, prompt_text, options, sort_order")
+          .eq("language_code", lang)
+          .is("condition_code", null)
+          .eq("is_active", true),
+        "load questions",
+      ) as { question_key: string; answer_type: AnswerType; prompt_text: string; options: Record<string, string>; sort_order: number }[];
+
+    let rows = await load(languageCode);
+    if (rows.length === 0 && languageCode !== "en") rows = await load("en");
+    return rows.map((r) => ({
+      key: r.question_key,
+      answerType: r.answer_type,
+      text: r.prompt_text,
+      options: r.options,
+      sortOrder: r.sort_order,
+    }));
+  }
+
+  async recordResult(result: CallResult): Promise<void> {
+    check(await this.db.rpc("record_call_result", { p_result: result }), "record_call_result");
+  }
+}

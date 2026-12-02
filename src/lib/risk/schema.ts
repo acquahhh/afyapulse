@@ -45,9 +45,14 @@ export const SYMPTOMS = [
 
 export const GLUCOSE_CONTEXT = ["fasting", "random", "unknown"] as const;
 
+export const APPOINTMENT_ATTENDANCE = ["will_attend", "will_not_attend", "unsure", "no_upcoming", "unknown"] as const;
+export const APPOINTMENT_BARRIERS = ["transport", "cost", "work_or_family", "feeling_better", "other"] as const;
+export const MEDICATION_SUPPLY = ["enough", "running_low", "run_out", "unknown"] as const;
+export const MEDICATION_ACCESS_BARRIERS = ["cost", "out_of_stock", "distance", "insurance", "other"] as const;
+
 export const checkInExtractionSchema = z
   .object({
-    condition: z.enum(CONDITIONS),
+    conditions: z.array(z.enum(CONDITIONS)).min(1).max(CONDITIONS.length),
     medication_adherence: z.enum(ADHERENCE),
     missed_doses_count: z.number().int().min(0).max(100).nullable(),
     side_effects_reported: z.boolean(),
@@ -57,6 +62,12 @@ export const checkInExtractionSchema = z
     bp_diastolic: z.number().int().min(20).max(200).nullable(),
     blood_glucose_mmol: z.number().min(0.5).max(60).nullable(),
     glucose_context: z.enum(GLUCOSE_CONTEXT),
+    /** Will the patient attend their next appointment? */
+    appointment_attendance: z.enum(APPOINTMENT_ATTENDANCE),
+    appointment_barriers: z.array(z.enum(APPOINTMENT_BARRIERS)).max(APPOINTMENT_BARRIERS.length),
+    /** Can the patient keep getting their medicine? */
+    medication_supply: z.enum(MEDICATION_SUPPLY),
+    medication_access_barriers: z.array(z.enum(MEDICATION_ACCESS_BARRIERS)).max(MEDICATION_ACCESS_BARRIERS.length),
     /** Patient used an urgent phrase ("I can't breathe", "help", etc.). */
     urgent_phrase_detected: z.boolean(),
     patient_requested_callback: z.boolean(),
