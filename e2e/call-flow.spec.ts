@@ -72,4 +72,34 @@ test.describe.serial("automated check-in calls (mock)", () => {
     await expect(alerts.getByText("Emmanuel Habimana")).toBeVisible();
     await expect(page.getByText("Josiane Uwimana")).toHaveCount(0);
   });
+
+  test("worker handles an alert: acknowledge, then resolve with a note", async ({ page }) => {
+    await login(page, "worker1a@afyapulse.test");
+    await page.getByTestId("alert-list").getByText("Emmanuel Habimana").click();
+    const call = page.getByTestId("call-card").first();
+    await expect(call.getByTestId("triage-status")).toHaveText("Needs action");
+
+    await call.getByRole("button", { name: "Mark as being handled" }).click();
+    await expect(call.getByTestId("triage-status")).toHaveText("Being handled");
+
+    // Resolving needs a note.
+    await call.getByRole("button", { name: "Resolve" }).click();
+    await expect(call.getByText("Please write a short note")).toBeVisible();
+
+    await call.getByLabel("What did you do?").fill("Called Emmanuel. Linked him to the health centre pharmacy.");
+    await call.getByRole("button", { name: "Resolve" }).click();
+    await expect(call.getByTestId("triage-status")).toHaveText("Resolved");
+    await expect(call.getByTestId("alert-notes")).toContainText("Grace Uwase: Called Emmanuel.");
+    await expect(call.getByTestId("triage-form")).toHaveCount(0);
+
+    await page.getByRole("link", { name: "← Back" }).click();
+    await expect(page.getByTestId("alert-list").getByText("Emmanuel Habimana")).toHaveCount(0);
+    await expect(page.getByTestId("alert-list").getByText("Claudine Mukamana")).toBeVisible();
+  });
+
+  test("the hospital admin sees the resolution note", async ({ page }) => {
+    await login(page, "admin1@afyapulse.test");
+    await page.getByTestId("patient-list").getByText("Emmanuel Habimana").click();
+    await expect(page.getByTestId("alert-notes")).toContainText("Linked him to the health centre pharmacy");
+  });
 });

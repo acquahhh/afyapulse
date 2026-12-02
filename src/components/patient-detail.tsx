@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PriorityBadge } from "@/components/priority-badge";
+import { TriageForm } from "@/components/triage-form";
 import { createClient } from "@/lib/supabase/server";
 import { ALERT_LABEL, ANSWER_LABEL, CALL_STATUS_LABEL, label, QUESTION_LABEL } from "@/lib/labels";
 
@@ -26,7 +27,11 @@ interface CallRow {
   recording_url: string | null;
   call_responses: OneOrMany<{ question_key: string; answer_text: string | null }>;
   risk_assessments: OneOrMany<{ priority: string; reasons: string[] }>;
-  alerts: OneOrMany<{ alert_type: string; status: string }>;
+  alerts: OneOrMany<{
+    alert_type: string;
+    status: string;
+    alert_notes: OneOrMany<{ body: string; created_at: string; author: OneOrMany<{ full_name: string }> }>;
+  }>;
 }
 
 /** Patient record + call history. RLS decides whether the viewer may see it. */
@@ -52,7 +57,7 @@ export async function PatientDetail({ patientId, backHref }: { patientId: string
   const { data: callData } = await supabase
     .from("calls")
     .select(
-      "id, cycle_key, attempt_number, status, scheduled_for, started_at, failure_reason, recording_url, call_responses(question_key, answer_text), risk_assessments(priority, reasons), alerts(alert_type, status)",
+      "id, cycle_key, attempt_number, status, scheduled_for, started_at, failure_reason, recording_url, call_responses(question_key, answer_text), risk_assessments(priority, reasons), alerts(alert_type, status, alert_notes(body, created_at, author:profiles(full_name)))",
     )
     .eq("patient_id", patientId)
     .order("scheduled_for", { ascending: false })
@@ -93,6 +98,16 @@ export async function PatientDetail({ patientId, backHref }: { patientId: string
             (a, b) => QUESTION_ORDER.indexOf(a.question_key) - QUESTION_ORDER.indexOf(b.question_key),
           );
           const alerts = many(c.alerts);
+          const active = alerts.filter((a) => a.status === "open" || a.status === "acknowledged");
+          const closed = alerts.find((a) => a.status === "resolved" || a.status === "dismissed");
+          // The same note is stored on every alert of the call; show it once.
+          const notes = [
+            ...new Map(
+              alerts
+                .flatMap((a) => many(a.alert_notes))
+                .map((n) => [`${n.created_at}|${n.body}`, { ...n, author: one(n.author)?.full_name ?? "Staff" }]),
+            ).values(),
+          ].sort((a, b) => a.created_at.localeCompare(b.created_at));
           return (
             <article key={c.id} className="bg-background rounded-xl border" data-testid="call-card">
               <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
@@ -103,6 +118,15 @@ export async function PatientDetail({ patientId, backHref }: { patientId: string
                 </span>
                 {risk ? <PriorityBadge priority={risk.priority} /> : null}
                 {c.recording_url ? <span className="text-muted-foreground text-xs">● recorded</span> : null}
+                {active.length ? (
+                  <span className="text-xs font-medium" data-testid="triage-status">
+                    {active.some((a) => a.status === "open") ? "Needs action" : "Being handled"}
+                  </span>
+                ) : closed ? (
+                  <span className="text-xs font-medium text-emerald-700" data-testid="triage-status">
+                    {closed.status === "resolved" ? "Resolved" : "Closed (not needed)"}
+                  </span>
+                ) : null}
               </header>
               {responses.length ? (
                 <dl className="grid gap-x-6 gap-y-2 px-4 py-3 text-sm sm:grid-cols-[max-content_1fr]">
@@ -138,6 +162,23 @@ export async function PatientDetail({ patientId, backHref }: { patientId: string
                     </ul>
                   ) : null}
                 </footer>
+              ) : null}
+              {notes.length ? (
+                <ul className="grid gap-1 border-t px-4 py-3 text-sm" data-testid="alert-notes">
+                  {notes.map((n) => (
+                    <li key={`${n.created_at}|${n.body}`}>
+                      <span className="text-muted-foreground">
+                        {formatDate(n.created_at, tz)} · {n.author}:
+                      </span>{" "}
+                      {n.body}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {active.length ? (
+                <div className="border-t px-4 py-3">
+                  <TriageForm callId={c.id} canAcknowledge={active.some((a) => a.status === "open")} />
+                </div>
               ) : null}
             </article>
           );

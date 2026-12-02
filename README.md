@@ -51,4 +51,4 @@ This calls every consenting patient once for this week with pretend answers. Log
 | `npm run lint` | ESLint |
 | `npm test` | Unit tests (risk engine, route rules) |
 | `npm run db:test` | Database tests: RLS and integrity rules |
-| `npm run test:e2e` | Browser tests: login, role-protected routes, call flow |
+| `npm run test:e2e` | Browser tests: login, roles, call flow, alert triage. **Resets your local database first.** |
