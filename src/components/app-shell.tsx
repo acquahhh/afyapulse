@@ -5,7 +5,10 @@ import { ROLE_HOME, ROLE_LABEL, type AppRole } from "@/lib/auth/roles";
 import type { StaffProfile } from "@/lib/auth/session";
 
 const NAV: Record<AppRole, { href: string; label: string }[]> = {
-  super_admin: [{ href: "/admin/staff", label: "Staff" }],
+  super_admin: [
+    { href: "/admin/staff", label: "Staff" },
+    { href: "/admin/recordings", label: "Recordings" },
+  ],
   hospital_admin: [{ href: "/hospital/staff", label: "Staff" }],
   healthcare_worker: [],
 };

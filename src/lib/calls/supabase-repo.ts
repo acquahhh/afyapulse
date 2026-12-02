@@ -12,7 +12,11 @@ function check<T>(res: { data: T; error: { message: string } | null }, what: str
 
 /** CallRepository backed by Supabase. Must be given a service-role client. */
 export class SupabaseCallRepository implements LiveCallRepository {
-  constructor(private readonly db: SupabaseClient) {}
+  constructor(
+    private readonly db: SupabaseClient,
+    /** Public address of this app; recorded prompts are served from it. */
+    private readonly publicBaseUrl: string | undefined = process.env.PUBLIC_BASE_URL,
+  ) {}
 
   async enqueueDueCalls(now: Date, ignoreSchedule: boolean): Promise<number> {
     const data = check(
@@ -86,12 +90,12 @@ export class SupabaseCallRepository implements LiveCallRepository {
       check(
         await this.db
           .from("question_templates")
-          .select("question_key, answer_type, prompt_text, options, sort_order, audio_url")
+          .select("question_key, answer_type, prompt_text, options, sort_order, audio_url, audio_path, audio_updated_at")
           .eq("language_code", lang)
           .is("condition_code", null)
           .eq("is_active", true),
         "load questions",
-      ) as { question_key: string; answer_type: AnswerType; prompt_text: string; options: Record<string, string>; sort_order: number; audio_url: string | null }[];
+      ) as { question_key: string; answer_type: AnswerType; prompt_text: string; options: Record<string, string>; sort_order: number; audio_url: string | null; audio_path: string | null; audio_updated_at: string | null }[];
 
     let rows = await load(languageCode);
     if (rows.length === 0 && languageCode !== "en") rows = await load("en");
@@ -101,8 +105,15 @@ export class SupabaseCallRepository implements LiveCallRepository {
       text: r.prompt_text,
       options: r.options,
       sortOrder: r.sort_order,
-      audioUrl: r.audio_url,
+      audioUrl: r.audio_url ?? (r.audio_path ? this.recordingUrl(languageCode, r.question_key, r.audio_updated_at) : null),
     }));
+  }
+
+  /** URL Africa's Talking fetches a recording from (null if the app has no public address). */
+  private recordingUrl(languageCode: string, key: string, updatedAt: string | null): string | null {
+    if (!this.publicBaseUrl?.startsWith("https://")) return null;
+    const version = updatedAt ? `?v=${new Date(updatedAt).getTime()}` : "";
+    return `${this.publicBaseUrl}/api/audio/${languageCode}/${key}${version}`;
   }
 
   async recordResult(result: CallResult): Promise<void> {

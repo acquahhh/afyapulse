@@ -105,8 +105,14 @@ questions, and sends structured results and alerts to their hospital.
   sign callbacks). Spoken answer only with call_recording consent; otherwise keypad
   `new_problem` question. Recorded answers without transcript -> manual_review.
   `0007_live_voice.sql`. Unverified: AT sandbox voice availability and Rwanda coverage.
-- NOT BUILT: invite emails (Brevo), editing patient details/medications, uploading prompt
-  recordings (set question_templates.audio_url by SQL for now), speech-to-text for
+- DONE (Slice 8, Dec 2026): prompt recordings. `0008_prompt_recordings.sql`: private storage
+  bucket `prompt-audio` (super admin only, mp3/wav, 5 MB), `question_templates.audio_path`,
+  audit trigger on script changes. `/admin/recordings`: edit wording, mark checked, upload /
+  replace / remove recordings, per-language "ready for live calls". Recordings are served
+  publicly (no personal data) at `/api/audio/<lang>/<key>`; the call engine turns
+  `audio_path` into `${PUBLIC_BASE_URL}/api/audio/...` (https only), so Kinyarwanda calls
+  become possible once every question is recorded.
+- NOT BUILT: invite emails (Brevo), editing patient details/medications, speech-to-text for
   recorded answers, notifications (Brevo).
 - Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Claude
   behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.
