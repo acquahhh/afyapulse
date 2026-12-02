@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(31);
 
 -- Start from an empty dataset (demo seed is removed inside this transaction only).
 truncate public.organizations cascade;
@@ -73,9 +73,11 @@ select is((select count(*)::int from public.alerts), 1, 'worker 1A sees only ale
 select is((select count(*)::int from public.hospitals), 1, 'worker 1A sees only their own hospital');
 
 select lives_ok(
-  $$update public.alerts set status = 'acknowledged' where id = 'f0000000-0000-0000-0000-000000000001'$$,
+  $$select public.triage_call_alerts('e0000000-0000-0000-0000-000000000001', 'acknowledge', null)$$,
   'worker 1A can acknowledge their patient''s alert');
-update public.alerts set status = 'resolved' where id = 'f0000000-0000-0000-0000-000000000002';
+select throws_ok(
+  $$select public.triage_call_alerts('e0000000-0000-0000-0000-000000000002', 'resolve', 'done')$$,
+  '42501', null, 'worker 1A cannot triage a colleague''s alert');
 select throws_ok(
   $$update public.alerts set priority = 'routine' where id = 'f0000000-0000-0000-0000-000000000001'$$,
   '42501', null, 'worker 1A cannot change an alert''s priority (set only by the risk engine)');
@@ -93,7 +95,7 @@ select throws_ok(
 reset role;
 
 select is((select status::text from public.alerts where id = 'f0000000-0000-0000-0000-000000000002'), 'open',
-  'worker 1A''s update of a colleague''s alert changed nothing');
+  'colleague''s alert is unchanged');
 
 -- ---------------------------------------------------------------------------
 -- Healthcare worker 2 (other hospital)

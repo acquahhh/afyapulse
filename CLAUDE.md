@@ -69,7 +69,13 @@ questions, and sends structured results and alerts to their hospital.
   - Calls are recorded only with a `call_recording` consent.
   - Triggers: `POST/GET /api/cron/calls` (Bearer CRON_SECRET) and `npm run calls:run [-- --now]`.
   - Worker/hospital dashboards show open alerts; `/worker|hospital/patients/[id]` shows calls.
-- NOT BUILT: patient enrolment UI, alert triage (acknowledge/resolve), live telephony
+- DONE (Slice 4, Dec 2026): alert triage. `triage_call_alerts(call_id, action, note)` in
+  `0004_alert_triage.sql` (security definer, checks `can_access_patient`): acknowledge
+  (open -> acknowledged), resolve / dismiss (note required). Writes alert_notes + audit_logs
+  in the same transaction. Staff can no longer UPDATE alerts directly. UI: triage form and
+  notes history per call on the patient page; dashboards list open + acknowledged alerts.
+  `npm run test:e2e` RESETS the local DB first (e2e/global-setup.ts).
+- NOT BUILT: patient enrolment UI, live telephony
   (Africa's Talking), live LLM (Groq or Claude), Kinyarwanda speech, notifications (Brevo).
 - Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Groq or Claude
   behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.

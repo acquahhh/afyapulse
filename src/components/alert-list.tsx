@@ -7,16 +7,18 @@ export interface AlertRow {
   call_id: string;
   alert_type: string;
   priority: string;
+  status: string;
   created_at: string;
   patient: { id: string; full_name: string } | null;
 }
 
 /** Open alerts, one row per call, most serious first. */
 export function AlertList({ alerts, basePath }: { alerts: AlertRow[]; basePath: string }) {
-  const byCall = new Map<string, { patient: AlertRow["patient"]; priority: string; types: string[]; createdAt: string }>();
+  const byCall = new Map<string, { patient: AlertRow["patient"]; priority: string; types: string[]; createdAt: string; handled: boolean }>();
   for (const a of alerts) {
-    const g = byCall.get(a.call_id) ?? { patient: a.patient, priority: a.priority, types: [], createdAt: a.created_at };
+    const g = byCall.get(a.call_id) ?? { patient: a.patient, priority: a.priority, types: [], createdAt: a.created_at, handled: true };
     g.types.push(a.alert_type);
+    if (a.status === "open") g.handled = false;
     if ((PRIORITY_RANK[a.priority] ?? 0) > (PRIORITY_RANK[g.priority] ?? 0)) g.priority = a.priority;
     byCall.set(a.call_id, g);
   }
@@ -26,9 +28,9 @@ export function AlertList({ alerts, basePath }: { alerts: AlertRow[]; basePath: 
 
   return (
     <section className="bg-background rounded-xl border">
-      <h2 className="border-b px-4 py-3 font-medium">Open alerts</h2>
+      <h2 className="border-b px-4 py-3 font-medium">Alerts to handle</h2>
       {rows.length === 0 ? (
-        <p className="text-muted-foreground px-4 py-6 text-sm">No open alerts.</p>
+        <p className="text-muted-foreground px-4 py-6 text-sm">Nothing to handle. Well done.</p>
       ) : (
         <ul className="divide-y" data-testid="alert-list">
           {rows.map(([callId, g]) => (
@@ -42,6 +44,7 @@ export function AlertList({ alerts, basePath }: { alerts: AlertRow[]; basePath: 
                 <span className="font-medium">Unknown patient</span>
               )}
               <span className="text-muted-foreground text-sm">{g.types.map((t) => label(ALERT_LABEL, t)).join(" · ")}</span>
+              {g.handled ? <span className="ml-auto text-xs font-medium">Being handled</span> : null}
             </li>
           ))}
         </ul>
@@ -50,4 +53,4 @@ export function AlertList({ alerts, basePath }: { alerts: AlertRow[]; basePath: 
   );
 }
 
-export const ALERT_SELECT = "id, call_id, alert_type, priority, created_at, patient:patients(id, full_name)";
+export const ALERT_SELECT = "id, call_id, alert_type, priority, status, created_at, patient:patients(id, full_name)";
