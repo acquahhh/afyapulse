@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { SYMPTOMS } from "@/lib/risk/schema";
 import type { VoiceAnswerExtractor, VoiceExtractionRequest } from "./types";
@@ -34,18 +34,16 @@ export class ClaudeVoiceAnswerExtractor implements VoiceAnswerExtractor {
 
   constructor(
     private readonly client: Anthropic = new Anthropic(),
-    private readonly model: string = process.env.ANTHROPIC_MODEL || "claude-opus-5-5",
+    // Cheapest current model by default; override with ANTHROPIC_MODEL.
+    private readonly model: string = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
   ) {}
 
   async extract({ transcript, languageCode }: VoiceExtractionRequest): Promise<unknown> {
-    const response = await this.client.beta.messages.parse({
+    const response = await this.client.messages.parse({
       model: this.model,
       max_tokens: 4000,
       // Simple extraction: low effort keeps cost and latency down.
-      output_config: { effort: "low", format: betaZodOutputFormat(ClaudeOutput) },
-      // If the model declines (safety classifier), the API retries on a fallback model.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      output_config: { effort: "low", format: zodOutputFormat(ClaudeOutput) },
       system: SYSTEM_PROMPT,
       messages: [
         {
