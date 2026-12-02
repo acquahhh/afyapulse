@@ -73,7 +73,7 @@ insert into public.patient_assignments (patient_id, worker_id) values
   ('d0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000005'),
   ('d0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000006');
 
--- Consent to automated calls (all demo patients) and to call recording (all but Peter).
+-- Consent to automated calls (all demo patients) and to call recording (all but Josiane).
 insert into public.consents (subject, patient_id, consent_type, granted, method, recorded_by) values
   ('patient', 'd0000000-0000-0000-0000-000000000001', 'automated_calls', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000004'),
   ('patient', 'd0000000-0000-0000-0000-000000000002', 'automated_calls', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000004'),
@@ -81,7 +81,7 @@ insert into public.consents (subject, patient_id, consent_type, granted, method,
   ('patient', 'd0000000-0000-0000-0000-000000000004', 'automated_calls', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000006'),
   ('patient', 'd0000000-0000-0000-0000-000000000001', 'call_recording', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000004'),
   ('patient', 'd0000000-0000-0000-0000-000000000002', 'call_recording', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000004'),
-  ('patient', 'd0000000-0000-0000-0000-000000000004', 'call_recording', true, 'verbal_recorded', 'c0000000-0000-0000-0000-000000000006');
+  ('patient', 'd0000000-0000-0000-0000-000000000003', 'call_recording', true, 'written', 'c0000000-0000-0000-0000-000000000005');
 
 -- Weekly call: Tuesdays 10:00 hospital time.
 insert into public.call_schedules (patient_id, day_of_week, local_time) values

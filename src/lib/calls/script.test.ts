@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EN_TEMPLATES } from "./__fixtures__/templates";
 import { advanceScript, buildScript, startScript, type PatientInput, type ScriptAction, type ScriptContext } from "./script";
 
-const ctx: ScriptContext = { hospitalName: "Kigali Central", appointmentDate: "12 December 2026" };
+const ctx: ScriptContext = { hospitalName: "Kigali Central", appointmentDate: "12 December 2026", canRecord: true };
 
 function run(inputs: Record<string, PatientInput[]>, c: ScriptContext = ctx) {
   const steps = buildScript(EN_TEMPLATES, c);
@@ -58,5 +58,17 @@ describe("call script", () => {
     const { keys, state } = run({ intro: [{ digit: "2" }] });
     expect(keys).toEqual(["intro", "closing"]);
     expect(state.declined).toBe(true);
+  });
+
+  it("without recording consent, asks a keypad question instead of recording", () => {
+    const { keys } = run({ intro: [{ digit: "1" }] }, { ...ctx, canRecord: false });
+    expect(keys).toContain("new_problem");
+    expect(keys).not.toContain("wellbeing");
+    expect(run({ intro: [{ digit: "1" }] }).keys).not.toContain("new_problem");
+  });
+
+  it("keeps the recording URL of a spoken answer", () => {
+    const { state } = run({ intro: [{ digit: "1" }], wellbeing: [{ transcript: "", recordingUrl: "https://rec/1.mp3" }] });
+    expect(state.answers.wellbeing).toEqual({ kind: "voice", transcript: "", recordingUrl: "https://rec/1.mp3" });
   });
 });

@@ -1,6 +1,6 @@
 import type { CONDITIONS, CheckInExtraction } from "@/lib/risk/schema";
 import type { AlertType, Priority } from "@/lib/risk/engine";
-import type { PatientInput, QuestionTemplate, ScriptAction } from "./script";
+import type { PatientInput, QuestionTemplate, ScriptAction, ScriptState } from "./script";
 
 export type Condition = (typeof CONDITIONS)[number];
 
@@ -40,7 +40,7 @@ export interface CallDialer {
 
 export interface CallResult {
   call_id: string;
-  status: "completed" | "no_answer" | "busy" | "failed";
+  status: "completed" | "no_answer" | "busy" | "failed" | "cancelled";
   provider_call_id: string | null;
   started_at: string | null;
   ended_at: string;
@@ -65,4 +65,18 @@ export interface CallRepository {
   claimDueCalls(now: Date, limit: number): Promise<string[]>;
   loadJob(callId: string): Promise<CallJob>;
   recordResult(result: CallResult): Promise<void>;
+}
+
+export interface LiveCall {
+  callId: string;
+  status: string;
+  scriptState: ScriptState | null;
+  startedAt: string | null;
+}
+
+/** Extra storage needed when a provider drives the call through webhooks. */
+export interface LiveCallRepository extends CallRepository {
+  markDialing(callId: string, providerCallId: string): Promise<void>;
+  findLiveCall(sessionId: string, clientRequestId: string | null): Promise<LiveCall | null>;
+  saveScriptState(callId: string, state: ScriptState, startedAt?: Date): Promise<void>;
 }

@@ -38,7 +38,8 @@ export function buildExtraction({ conditions, answers, hasUpcomingAppointment, v
     medication_adherence: dtmf(answers, "med_adherence") ?? "unknown",
     missed_doses_count: null,
     side_effects_reported: voiceFacts?.side_effects_reported ?? false,
-    symptoms: voiceFacts?.symptoms ?? [],
+    // "New health problem" (keypad, no recording consent) escalates as an unspecified symptom.
+    symptoms: [...new Set([...(voiceFacts?.symptoms ?? []), ...(dtmf(answers, "new_problem") === "yes" ? (["other"] as const) : [])])],
     bp_systolic: null,
     bp_diastolic: null,
     blood_glucose_mmol: null,

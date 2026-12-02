@@ -1,0 +1,179 @@
+import type { VoiceAnswerExtractor } from "@/lib/ai/types";
+import type { AfricasTalkingClient } from "@/lib/telephony/africastalking/client";
+import { statusForUnansweredCall, type VoiceCallback } from "@/lib/telephony/africastalking/callback";
+import { buildVoiceResponse, type Prompt, type VoiceAction } from "@/lib/telephony/africastalking/xml";
+import { buildCallResult, scriptContextFor } from "./engine";
+import { advanceScript, buildScript, currentAction, startScript, type PatientInput, type ScriptAction } from "./script";
+import type { CallJob, CallResult, LiveCallRepository } from "./types";
+
+/** Languages Africa's Talking can read aloud with text-to-speech. Others need recorded audio. */
+const TTS_LANGUAGES = new Set(["en"]);
+
+export interface LiveConfig {
+  /** Public https base URL of this app, e.g. https://afyapulse.example.org */
+  publicBaseUrl: string;
+  callbackToken: string;
+}
+
+/** Prompts in this call that can't be spoken: no recording and no text-to-speech for the language. */
+export function missingAudio(job: CallJob): string[] {
+  if (TTS_LANGUAGES.has(job.languageCode)) return [];
+  return job.templates.filter((t) => !t.audioUrl).map((t) => t.key);
+}
+
+function emptyResult(callId: string, status: CallResult["status"], reason: string, now: Date): CallResult {
+  return {
+    call_id: callId, status, provider_call_id: null, started_at: null, ended_at: now.toISOString(),
+    duration_seconds: null, failure_reason: reason.slice(0, 500), recording_url: null,
+    responses: [], transcript: null, assessment: null, alerts: [],
+  };
+}
+
+export interface LiveRunSummary {
+  enqueued: number;
+  calls: { callId: string; status: string; error?: string }[];
+}
+
+/** Scheduler entry point in live mode: create due calls and ask Africa's Talking to dial them. */
+export async function startLiveCalls(
+  repo: LiveCallRepository,
+  client: AfricasTalkingClient,
+  opts: { now: () => Date; limit?: number },
+): Promise<LiveRunSummary> {
+  const now = opts.now();
+  const enqueued = await repo.enqueueDueCalls(now, false);
+  const ids = await repo.claimDueCalls(now, opts.limit ?? 20);
+  const summary: LiveRunSummary = { enqueued, calls: [] };
+
+  for (const callId of ids) {
+    try {
+      const job = await repo.loadJob(callId);
+      const missing = missingAudio(job);
+      if (missing.length) {
+        // Don't call: the patient would hear nothing. A person must know the patient wasn't called.
+        await repo.recordResult({
+          ...emptyResult(callId, "cancelled", `missing_audio: ${missing.join(",")}`, opts.now()),
+          alerts: [{ alert_type: "manual_review", priority: "follow_up" }],
+        });
+        summary.calls.push({ callId, status: "cancelled", error: `No recording for: ${missing.join(", ")}` });
+        continue;
+      }
+      const placed = await client.placeCall(job.phone, callId);
+      if (!placed.ok) {
+        await repo.recordResult(emptyResult(callId, "failed", placed.reason, opts.now()));
+        summary.calls.push({ callId, status: "failed", error: placed.reason });
+        continue;
+      }
+      await repo.markDialing(callId, placed.sessionId);
+      summary.calls.push({ callId, status: "ringing" });
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      await repo.recordResult(emptyResult(callId, "failed", reason, opts.now()));
+      summary.calls.push({ callId, status: "failed", error: reason });
+    }
+  }
+  return summary;
+}
+
+function promptFor(action: ScriptAction): Prompt {
+  return action.audioUrl ? { play: action.audioUrl } : { say: action.text };
+}
+
+/** Turn a script action into Africa's Talking XML. `step` lets us spot repeated or stale webhooks. */
+export function actionToXml(action: ScriptAction, step: number, config: LiveConfig): string {
+  const url = (extra = "") =>
+    `${config.publicBaseUrl}/api/voice/africastalking?token=${encodeURIComponent(config.callbackToken)}&step=${step}${extra}`;
+  const prompt = promptFor(action);
+  const actions: VoiceAction[] =
+    action.type === "ask_dtmf"
+      ? [
+          { type: "getDigits", prompt, callbackUrl: url(), numDigits: 1, timeoutSeconds: 15 },
+          // No key pressed: come back to us so the script can repeat or move on.
+          { type: "redirect", url: url("&timeout=1") },
+        ]
+      : action.type === "record"
+        ? [
+            { type: "record", prompt, callbackUrl: url(), maxLengthSeconds: 60, timeoutSeconds: 10 },
+            { type: "redirect", url: url("&timeout=1") },
+          ]
+        : [{ type: "speak", prompt }];
+  return buildVoiceResponse(actions);
+}
+
+const EMPTY = buildVoiceResponse([]);
+
+/**
+ * Handle one Africa's Talking voice webhook. Returns the XML to send back.
+ * - while the call is active: advance the script with the patient's input and return the next prompt
+ * - when the call has ended: build and save the result (or mark it unanswered so it is retried)
+ */
+export async function handleVoiceCallback(
+  repo: LiveCallRepository,
+  extractor: VoiceAnswerExtractor,
+  cb: VoiceCallback,
+  query: { step: string | null },
+  config: LiveConfig,
+  now: () => Date,
+): Promise<string> {
+  const call = await repo.findLiveCall(cb.sessionId, cb.clientRequestId);
+  // Not a call we placed, or already finished: say nothing.
+  if (!call || ["completed", "no_answer", "busy", "failed", "cancelled"].includes(call.status)) return EMPTY;
+
+  const job = await repo.loadJob(call.callId);
+  const ctx = scriptContextFor(job);
+  const steps = buildScript(job.templates, ctx);
+
+  if (cb.active) {
+    if (!call.scriptState) {
+      const { state, action } = startScript(steps, ctx);
+      await repo.saveScriptState(call.callId, state, now());
+      return actionToXml(action, state.stepIndex, config);
+    }
+    let state = call.scriptState;
+    if (state.finished) return EMPTY;
+
+    // A repeated or out-of-date webhook: repeat the current question, don't advance.
+    if (query.step !== String(state.stepIndex)) {
+      return actionToXml(currentAction(steps, state), state.stepIndex, config);
+    }
+
+    const input: PatientInput = cb.digits
+      ? { digit: cb.digits.slice(0, 1) }
+      : cb.recordingUrl
+        ? { transcript: "", recordingUrl: cb.recordingUrl }
+        : { timeout: true };
+    const next = advanceScript(steps, state, input, ctx);
+    state = next.state;
+    await repo.saveScriptState(call.callId, state);
+    return actionToXml(next.action, state.stepIndex, config);
+  }
+
+  // The call has ended.
+  const endedAt = now();
+  if (!call.scriptState) {
+    await repo.recordResult({
+      ...emptyResult(call.callId, statusForUnansweredCall(cb.hangupCause), cb.hangupCause ?? "not answered", endedAt),
+      provider_call_id: cb.sessionId,
+    });
+    return EMPTY;
+  }
+
+  const state = call.scriptState;
+  const startedAt = call.startedAt ? new Date(call.startedAt) : endedAt;
+  const result = await buildCallResult(job, state, {
+    providerCallId: cb.sessionId,
+    startedAt,
+    endedAt,
+    recordingUrl: null,
+  }, extractor);
+  if (cb.durationSeconds !== null) result.duration_seconds = cb.durationSeconds;
+  if (!state.finished && !state.declined) {
+    // The patient hung up part-way: someone should follow up on the unanswered questions.
+    result.failure_reason = "hung_up_early";
+    if (!result.alerts.some((a) => a.alert_type === "manual_review")) {
+      result.alerts.push({ alert_type: "manual_review", priority: result.assessment?.priority === "routine" || !result.assessment ? "follow_up" : result.assessment.priority });
+    }
+  }
+  await repo.recordResult(result);
+  return EMPTY;
+}

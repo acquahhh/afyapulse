@@ -2,7 +2,7 @@ import { voiceFactsSchema, type VoiceAnswerExtractor, type VoiceFacts } from "@/
 import { assessRisk, ENGINE_VERSION } from "@/lib/risk/engine";
 import { parseExtraction } from "@/lib/risk/schema";
 import { buildExtraction } from "./extraction";
-import { advanceScript, buildScript, startScript, type ScriptContext } from "./script";
+import { advanceScript, buildScript, startScript, type ScriptContext, type ScriptState } from "./script";
 import type { CallDialer, CallJob, CallRepository, CallResult } from "./types";
 
 export interface EngineDeps {
@@ -26,19 +26,15 @@ export function formatAppointmentDate(iso: string, languageCode: string, timeZon
 /** Run one check-in call end to end and return what should be saved. Never throws for call problems. */
 export async function runCall(job: CallJob, deps: EngineDeps): Promise<CallResult> {
   const startedAt = deps.now();
-  const base = {
-    call_id: job.callId,
-    recording_url: null,
-    responses: [],
-    transcript: null,
-    assessment: null,
-    alerts: [],
-  } satisfies Partial<CallResult>;
-
   const outcome = await deps.dialer.dial(job, { record: job.recordingConsent });
   if (!outcome.answered) {
     return {
-      ...base,
+      call_id: job.callId,
+      recording_url: null,
+      responses: [],
+      transcript: null,
+      assessment: null,
+      alerts: [],
       status: outcome.status,
       provider_call_id: outcome.providerCallId,
       started_at: null,
@@ -49,10 +45,7 @@ export async function runCall(job: CallJob, deps: EngineDeps): Promise<CallResul
   }
 
   const { session } = outcome;
-  const ctx: ScriptContext = {
-    hospitalName: job.hospitalName,
-    appointmentDate: job.nextAppointmentAt ? formatAppointmentDate(job.nextAppointmentAt, job.languageCode, job.timezone) : null,
-  };
+  const ctx = scriptContextFor(job);
   const steps = buildScript(job.templates, ctx);
   let { state, action } = startScript(steps, ctx);
 
@@ -63,25 +56,54 @@ export async function runCall(job: CallJob, deps: EngineDeps): Promise<CallResul
   }
   await session.respond(action); // closing words
   const { recordingUrl } = await session.end();
-  const endedAt = deps.now();
 
+  return buildCallResult(job, state, {
+    providerCallId: session.providerCallId,
+    startedAt,
+    endedAt: deps.now(),
+    recordingUrl,
+  }, deps.extractor);
+}
+
+/** The script context for a patient's call. */
+export function scriptContextFor(job: CallJob): ScriptContext {
+  return {
+    hospitalName: job.hospitalName,
+    appointmentDate: job.nextAppointmentAt ? formatAppointmentDate(job.nextAppointmentAt, job.languageCode, job.timezone) : null,
+    canRecord: job.recordingConsent,
+  };
+}
+
+/**
+ * Turn the answers of a finished (answered) call into what is saved: responses,
+ * transcript, risk assessment and alerts. Shared by mock calls and live webhooks.
+ */
+export async function buildCallResult(
+  job: CallJob,
+  state: ScriptState,
+  meta: { providerCallId: string | null; startedAt: Date; endedAt: Date; recordingUrl: string | null },
+  extractor: VoiceAnswerExtractor,
+): Promise<CallResult> {
   const responses = Object.entries(state.answers).map(([question_key, a]) => ({
     question_key,
-    answer_text: a.kind === "dtmf" ? a.value : a.kind === "voice" ? a.transcript : null,
+    answer_text: a.kind === "dtmf" ? a.value : a.kind === "voice" ? a.transcript || null : null,
   }));
   const wellbeing = state.answers.wellbeing;
   const transcriptText = wellbeing?.kind === "voice" ? wellbeing.transcript : "";
+  const answerRecording = wellbeing?.kind === "voice" ? (wellbeing.recordingUrl ?? null) : null;
 
   const common = {
-    ...base,
+    call_id: job.callId,
     status: "completed" as const,
-    provider_call_id: session.providerCallId,
-    started_at: startedAt.toISOString(),
-    ended_at: endedAt.toISOString(),
-    duration_seconds: Math.max(0, Math.round((endedAt.getTime() - startedAt.getTime()) / 1000)),
-    recording_url: recordingUrl,
+    provider_call_id: meta.providerCallId,
+    started_at: meta.startedAt.toISOString(),
+    ended_at: meta.endedAt.toISOString(),
+    duration_seconds: Math.max(0, Math.round((meta.endedAt.getTime() - meta.startedAt.getTime()) / 1000)),
+    recording_url: meta.recordingUrl ?? answerRecording,
     responses,
     transcript: transcriptText ? { language_code: job.languageCode, text: transcriptText, confidence: 1 } : null,
+    assessment: null,
+    alerts: [] as CallResult["alerts"],
   };
 
   if (state.declined) {
@@ -94,7 +116,7 @@ export async function runCall(job: CallJob, deps: EngineDeps): Promise<CallResul
   if (transcriptText) {
     try {
       const parsed = voiceFactsSchema.safeParse(
-        await deps.extractor.extract({ transcript: transcriptText, languageCode: job.languageCode }),
+        await extractor.extract({ transcript: transcriptText, languageCode: job.languageCode }),
       );
       if (parsed.success) voiceFacts = parsed.data;
     } catch {
@@ -106,7 +128,7 @@ export async function runCall(job: CallJob, deps: EngineDeps): Promise<CallResul
     buildExtraction({
       conditions: job.conditions,
       answers: state.answers,
-      hasUpcomingAppointment: ctx.appointmentDate !== null,
+      hasUpcomingAppointment: job.nextAppointmentAt !== null,
       voiceFacts,
     }),
   );
@@ -117,8 +139,12 @@ export async function runCall(job: CallJob, deps: EngineDeps): Promise<CallResul
 
   const risk = assessRisk(extraction.data);
   const alerts: CallResult["alerts"] = risk.alertTypes.map((alert_type) => ({ alert_type, priority: risk.priority }));
-  // The open answer could not be read by the AI: a person must listen to it.
-  if (transcriptText && !voiceFacts) alerts.push({ alert_type: "manual_review", priority: risk.priority === "routine" ? "follow_up" : risk.priority });
+  const reviewPriority = risk.priority === "routine" ? "follow_up" : risk.priority;
+  // A spoken answer the AI could not read, or a recording nobody has transcribed yet:
+  // a person must listen to it.
+  if ((transcriptText && !voiceFacts) || (answerRecording && !transcriptText)) {
+    alerts.push({ alert_type: "manual_review", priority: reviewPriority });
+  }
 
   return {
     ...common,
@@ -127,7 +153,7 @@ export async function runCall(job: CallJob, deps: EngineDeps): Promise<CallResul
       extraction: extraction.data,
       priority: risk.priority,
       escalate_to_human: risk.escalateToHuman,
-      reasons: risk.reasons,
+      reasons: answerRecording && !transcriptText ? [...risk.reasons, "Listen to the patient's recorded answer"] : risk.reasons,
       engine_version: ENGINE_VERSION,
     },
     alerts,

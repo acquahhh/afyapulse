@@ -94,8 +94,20 @@ questions, and sends structured results and alerts to their hospital.
   deleted if refused), one-time temp password shown to the admin, deactivation also bans the
   login, super admin adds hospitals. Pages: `/hospital/staff`, `/admin/staff`, `/account`
   (change password, current password required).
-- NOT BUILT: invite emails (Brevo), editing patient details/medications, live telephony
-  (Africa's Talking), Kinyarwanda speech, notifications (Brevo).
+- DONE (Slice 7, Dec 2026): live calls via Africa's Talking, webhook driven
+  (VOICE_PROVIDER_MODE=live). `src/lib/telephony/africastalking/` (client: POST
+  voice[.sandbox].africastalking.com/call; XML: GetDigits/Record/Play/Say/Redirect, escaped;
+  callback parsing is lenient - field names NOT yet verified against live AT callbacks).
+  `src/lib/calls/live.ts`: startLiveCalls (won't dial if a non-English prompt has no
+  `audio_url` -> cancelled + manual_review), handleVoiceCallback (script state in
+  `calls.script_state`, `step` query param makes repeated webhooks harmless, hang-up mid-call
+  -> manual_review). Webhook `/api/voice/africastalking?token=AT_CALLBACK_TOKEN` (AT does not
+  sign callbacks). Spoken answer only with call_recording consent; otherwise keypad
+  `new_problem` question. Recorded answers without transcript -> manual_review.
+  `0007_live_voice.sql`. Unverified: AT sandbox voice availability and Rwanda coverage.
+- NOT BUILT: invite emails (Brevo), editing patient details/medications, uploading prompt
+  recordings (set question_templates.audio_url by SQL for now), speech-to-text for
+  recorded answers, notifications (Brevo).
 - Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Claude
   behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.
   MVP uses pre-recorded prompts + keypad answers. Do NOT use Tavily (web search; privacy).

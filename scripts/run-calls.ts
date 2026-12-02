@@ -3,10 +3,7 @@
  *   npm run calls:run          -> only patients whose weekly slot has passed
  *   npm run calls:run -- --now -> every consenting patient, right now (mock mode only)
  */
-import { runDueCalls } from "@/lib/calls/engine";
-import { getCallDialer, getVoiceExtractor } from "@/lib/calls/providers";
-import { SupabaseCallRepository } from "@/lib/calls/supabase-repo";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { runScheduler } from "@/lib/calls/scheduler";
 import { getVoiceProviderMode } from "@/lib/telephony/mock";
 
 const ignoreSchedule = process.argv.includes("--now");
@@ -15,14 +12,11 @@ if (ignoreSchedule && getVoiceProviderMode() !== "mock") {
   process.exit(1);
 }
 
-const summary = await runDueCalls(
-  new SupabaseCallRepository(createAdminClient()),
-  { dialer: getCallDialer(), extractor: getVoiceExtractor(), now: () => new Date() },
-  { ignoreSchedule },
-);
+const summary = await runScheduler({ ignoreSchedule });
 
-console.log(`Calls created: ${summary.enqueued}. Calls run: ${summary.calls.length}.`);
+console.log(`Mode: ${summary.mode}. Calls created: ${summary.enqueued}. Calls started: ${summary.calls.length}.`);
 for (const c of summary.calls) {
-  console.log(`- ${c.callId.slice(0, 8)}  ${c.status.padEnd(9)}  priority=${c.priority ?? "-"}  alerts=${c.alerts.join(",") || "none"}${c.error ? `  error=${c.error}` : ""}`);
+  const extra = "priority" in c ? `  priority=${c.priority ?? "-"}  alerts=${c.alerts.join(",") || "none"}` : "";
+  console.log(`- ${c.callId.slice(0, 8)}  ${c.status.padEnd(9)}${extra}${c.error ? `  error=${c.error}` : ""}`);
 }
 if (summary.calls.length === 0) console.log("Nothing was due. (A patient is called once per week; run `npm run db:reset` to start over.)");
