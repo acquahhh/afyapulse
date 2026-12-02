@@ -28,6 +28,10 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
     email: parsed.data.email,
     password: parsed.data.password,
   });
+  // A banned (deactivated) account only gets this message after a correct password.
+  if (error?.code === "user_banned") {
+    return { error: "Your account has been deactivated. Contact your hospital administrator." };
+  }
   // Same message for wrong email or password, so accounts can't be probed.
   if (error || !data.user) return { error: "Incorrect email or password" };
 

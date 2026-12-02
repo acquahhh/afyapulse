@@ -1,14 +1,27 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/app/(auth)/login/actions";
-import { ROLE_LABEL } from "@/lib/auth/roles";
+import { ROLE_HOME, ROLE_LABEL, type AppRole } from "@/lib/auth/roles";
 import type { StaffProfile } from "@/lib/auth/session";
+
+const NAV: Record<AppRole, { href: string; label: string }[]> = {
+  super_admin: [{ href: "/admin/staff", label: "Staff" }],
+  hospital_admin: [{ href: "/hospital/staff", label: "Staff" }],
+  healthcare_worker: [],
+};
 
 export function AppShell({ profile, children }: { profile: StaffProfile; children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-muted/40">
       <header className="bg-background border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <span className="font-semibold text-primary">AfyaPulse</span>
+          <nav className="flex items-center gap-4 text-sm">
+            <Link href={ROLE_HOME[profile.role]} className="font-semibold text-primary">AfyaPulse</Link>
+            {NAV[profile.role].map((l) => (
+              <Link key={l.href} href={l.href} className="text-muted-foreground hover:text-foreground">{l.label}</Link>
+            ))}
+            <Link href="/account" className="text-muted-foreground hover:text-foreground">Account</Link>
+          </nav>
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden sm:inline">
               {profile.fullName} · <span className="text-muted-foreground">{ROLE_LABEL[profile.role]}</span>

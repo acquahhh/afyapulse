@@ -21,6 +21,8 @@ insert into public.profiles (id, role, hospital_id, full_name) values
   ('c0000000-0000-0000-0000-000000000005', 'healthcare_worker', 'b0000000-0000-0000-0000-000000000001', 'W1B'),
   ('c0000000-0000-0000-0000-000000000006', 'healthcare_worker', 'b0000000-0000-0000-0000-000000000002', 'W2');
 
+delete from public.audit_logs; -- ignore the fixture setup above
+
 create temp table enrolled (id uuid) on commit drop;
 grant all on enrolled to authenticated;
 

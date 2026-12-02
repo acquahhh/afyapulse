@@ -86,7 +86,14 @@ questions, and sends structured results and alerts to their hospital.
   ANTHROPIC_MODEL, default claude-opus-5-5; structured outputs via zod; server-side refusal
   fallbacks; transcript only, no identifiers; refusal -> manual review). `npm run ai:try`.
   The API is billed separately from a Claude Pro subscription. Mock stays the default.
-- NOT BUILT: staff/user management UI, editing patient details/medications, live telephony
+- DONE (Slice 6, Dec 2026): staff management. `0006_staff.sql`: audit trigger on profiles,
+  no deactivating a worker who still has patients or yourself, only super admin changes
+  role/hospital/email, `staff_overview` view (security_invoker). `src/lib/staff/actions.ts`:
+  login created with the service role, profile inserted AS THE CALLER (RLS decides; login
+  deleted if refused), one-time temp password shown to the admin, deactivation also bans the
+  login, super admin adds hospitals. Pages: `/hospital/staff`, `/admin/staff`, `/account`
+  (change password, current password required).
+- NOT BUILT: invite emails (Brevo), editing patient details/medications, live telephony
   (Africa's Talking), Kinyarwanda speech, notifications (Brevo).
 - Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Claude
   behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.
