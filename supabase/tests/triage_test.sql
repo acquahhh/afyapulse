@@ -30,6 +30,8 @@ insert into public.alerts (call_id, patient_id, alert_type, priority) values
   ('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 'callback_requested', 'urgent'),
   ('e0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000001', 'appointment_at_risk', 'follow_up');
 
+delete from public.audit_logs; -- ignore the fixture setup above
+
 -- Worker
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"c0000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
