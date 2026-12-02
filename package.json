@@ -15,7 +15,8 @@
     "db:test": "supabase test db",
     "test:e2e": "playwright test --trace off",
     "calls:run": "tsx --env-file=.env.local scripts/run-calls.ts",
-    "ai:try": "tsx --env-file=.env.local scripts/try-ai.ts"
+    "ai:try": "tsx --env-file=.env.local scripts/try-ai.ts",
+    "tunnel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-tunnel.ps1"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
