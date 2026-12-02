@@ -82,9 +82,13 @@ questions, and sends structured results and alerts to their hospital.
   withdrawing call consent cancels scheduled calls). Phone input normalised to E.164 with
   Rwanda default (`src/lib/patients/phone.ts`). UI: `/hospital/patients/new` and a
   "Care settings" panel on the patient page.
+- DONE: Claude extractor `src/lib/ai/claude.ts` (AI_PROVIDER=anthropic; model from
+  ANTHROPIC_MODEL, default claude-opus-5-5; structured outputs via zod; server-side refusal
+  fallbacks; transcript only, no identifiers; refusal -> manual review). `npm run ai:try`.
+  The API is billed separately from a Claude Pro subscription. Mock stays the default.
 - NOT BUILT: staff/user management UI, editing patient details/medications, live telephony
-  (Africa's Talking), live LLM (Groq or Claude), Kinyarwanda speech, notifications (Brevo).
-- Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Groq or Claude
+  (Africa's Talking), Kinyarwanda speech, notifications (Brevo).
+- Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Claude
   behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.
   MVP uses pre-recorded prompts + keypad answers. Do NOT use Tavily (web search; privacy).
 - Plan: 24 phases total, built in small verified slices.

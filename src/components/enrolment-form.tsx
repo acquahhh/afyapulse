@@ -114,11 +114,12 @@ export function EnrolmentForm({ languages, conditions, workers }: { languages: O
         <legend className="px-1 font-medium">Consent</legend>
         <p className="text-muted-foreground text-sm">
           Explain to the patient: AfyaPulse will call them every week with a few questions about their medicine and appointments.
-          Their answers go to their health workers. They can stop the calls at any time.
+          Their answers are read by a computer system (including an AI service) and sent to their health workers.
+          The AI never gives medical advice. They can stop the calls at any time.
         </p>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" name="consent_calls" className="mt-0.5" defaultChecked={v.consent_calls === true} />
-          <span>The patient agreed to weekly automated check-in calls and to their answers being shared with their care team.</span>
+          <span>The patient agreed to weekly automated check-in calls, and to their answers being processed by the system and shared with their care team.</span>
         </label>
         {e.consent_calls ? <p className="text-destructive text-xs">{e.consent_calls}</p> : null}
         <label className="flex items-start gap-2 text-sm">
