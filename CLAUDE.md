@@ -83,8 +83,9 @@ questions, and sends structured results and alerts to their hospital.
   Rwanda default (`src/lib/patients/phone.ts`). UI: `/hospital/patients/new` and a
   "Care settings" panel on the patient page.
 - DONE: Claude extractor `src/lib/ai/claude.ts` (AI_PROVIDER=anthropic; model from
-  ANTHROPIC_MODEL, default claude-opus-5-5; structured outputs via zod; server-side refusal
-  fallbacks; transcript only, no identifiers; refusal -> manual review). `npm run ai:try`.
+  ANTHROPIC_MODEL, default claude-haiku-5-5 = cheapest, chosen by the developer; structured
+  outputs via zod; effort low; no server-side fallbacks on Haiku; transcript only, no
+  identifiers; refusal -> manual review). `npm run ai:try`.
   The API is billed separately from a Claude Pro subscription. Mock stays the default.
 - DONE (Slice 6, Dec 2026): staff management. `0006_staff.sql`: audit trigger on profiles,
   no deactivating a worker who still has patients or yourself, only super admin changes
