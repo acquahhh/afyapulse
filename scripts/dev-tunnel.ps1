@@ -37,13 +37,13 @@ if (-not $url) { Write-Host "The tunnel did not start. Look at $log" -Foreground
 Write-Host "Tunnel address: $url" -ForegroundColor Green
 
 # Save PUBLIC_BASE_URL; make sure there is a webhook token.
-$lines = Get-Content .env.local | Where-Object { $_ -notmatch '^PUBLIC_BASE_URL=' }
+$lines = @(Get-Content .env.local | Where-Object { $_ -notmatch "^PUBLIC_BASE_URL=" })
 $tokenLine = $lines | Where-Object { $_ -match '^AT_CALLBACK_TOKEN=(.{16,})$' } | Select-Object -Last 1
 if ($tokenLine) {
   $token = ($tokenLine -split '=', 2)[1].Trim()
 } else {
   $token = -join ((48..57) + (97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ })
-  $lines = $lines | Where-Object { $_ -notmatch '^AT_CALLBACK_TOKEN=' }
+  $lines = @($lines | Where-Object { $_ -notmatch "^AT_CALLBACK_TOKEN=" })
   $lines += "AT_CALLBACK_TOKEN=$token"
   Write-Host "Created a new webhook token in .env.local"
 }
