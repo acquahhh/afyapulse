@@ -53,6 +53,15 @@ then in `.env.local` set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=...`. Tr
 npm run ai:try -- "I have had chest pain since yesterday"
 ```
 
+## Real calls with Africa's Talking
+
+Needs an Africa's Talking voice number and a public https address for this app.
+In `.env.local` set `VOICE_PROVIDER_MODE=live`, `AT_ENV`, `AT_USERNAME`, `AT_API_KEY`,
+`AT_VOICE_NUMBER`, `AT_CALLBACK_TOKEN` (long random string) and `PUBLIC_BASE_URL`, then set
+the voice callback URL of your number in the Africa's Talking dashboard to
+`<PUBLIC_BASE_URL>/api/voice/africastalking?token=<AT_CALLBACK_TOKEN>`.
+Kinyarwanda patients are only called once every Kinyarwanda prompt has a recording (`audio_url`).
+
 ## Checks
 
 | Command | What it checks |

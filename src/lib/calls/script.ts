@@ -18,25 +18,32 @@ export interface QuestionTemplate {
   /** keypad digit -> stored value */
   options: Record<string, string>;
   sortOrder: number;
+  /** Pre-recorded prompt (https). Required for languages without text-to-speech. */
+  audioUrl?: string | null;
 }
 
 export interface ScriptContext {
   hospitalName: string;
   /** Already formatted for the patient's language, or null when there is no upcoming appointment. */
   appointmentDate: string | null;
+  /** Patient agreed to recording: only then is the spoken (recorded) question asked. */
+  canRecord: boolean;
 }
 
 export type Answer =
   | { kind: "dtmf"; digit: string; value: string }
-  | { kind: "voice"; transcript: string }
+  | { kind: "voice"; transcript: string; recordingUrl?: string }
   | { kind: "none" };
 
 export type ScriptAction =
-  | { type: "ask_dtmf"; key: string; text: string; validDigits: string[] }
-  | { type: "record"; key: string; text: string }
-  | { type: "hangup"; text: string };
+  | { type: "ask_dtmf"; key: string; text: string; audioUrl: string | null; validDigits: string[] }
+  | { type: "record"; key: string; text: string; audioUrl: string | null }
+  | { type: "hangup"; text: string; audioUrl: string | null };
 
-export type PatientInput = { digit: string } | { transcript: string } | { timeout: true };
+export type PatientInput =
+  | { digit: string }
+  | { transcript: string; recordingUrl?: string }
+  | { timeout: true };
 
 export interface ScriptState {
   /** Index of the step currently waiting for input; -1 when finished. */
@@ -65,6 +72,8 @@ const CONDITIONS: Record<string, Step["when"]> = {
   med_barrier: (a) => ["running_low", "run_out"].includes(valueOf(a, "med_supply") ?? ""),
   appointment: (_a, ctx) => ctx.appointmentDate !== null,
   appointment_barrier: (a) => ["will_not_attend", "unsure"].includes(valueOf(a, "appointment") ?? ""),
+  wellbeing: (_a, ctx) => ctx.canRecord,
+  new_problem: (_a, ctx) => !ctx.canRecord,
 };
 
 function fill(text: string, ctx: ScriptContext): string {
@@ -89,13 +98,14 @@ export function buildScript(templates: QuestionTemplate[], ctx: ScriptContext): 
 
 function actionFor(step: Step): ScriptAction {
   const { template, text } = step;
+  const audioUrl = template.audioUrl ?? null;
   switch (template.answerType) {
     case "dtmf":
-      return { type: "ask_dtmf", key: template.key, text, validDigits: Object.keys(template.options) };
+      return { type: "ask_dtmf", key: template.key, text, audioUrl, validDigits: Object.keys(template.options) };
     case "voice":
-      return { type: "record", key: template.key, text };
+      return { type: "record", key: template.key, text, audioUrl };
     case "say":
-      return { type: "hangup", text };
+      return { type: "hangup", text, audioUrl };
   }
 }
 
@@ -108,7 +118,7 @@ function nextStep(steps: Step[], from: number, state: ScriptState, ctx: ScriptCo
     return { state: { ...state, stepIndex: finished ? -1 : i, retries: 0, finished }, action };
   }
   // No closing step reached (should not happen: buildScript requires one).
-  return { state: { ...state, stepIndex: -1, finished: true }, action: { type: "hangup", text: "" } };
+  return { state: { ...state, stepIndex: -1, finished: true }, action: { type: "hangup", text: "", audioUrl: null } };
 }
 
 export function startScript(steps: Step[], ctx: ScriptContext): { state: ScriptState; action: ScriptAction } {
@@ -131,8 +141,12 @@ export function advanceScript(
   if (template.answerType === "dtmf" && "digit" in input) {
     const value = template.options[input.digit];
     if (value !== undefined) answer = { kind: "dtmf", digit: input.digit, value };
-  } else if (template.answerType === "voice" && "transcript" in input) {
-    answer = { kind: "voice", transcript: input.transcript.trim() };
+  } else if (template.answerType === "voice" && "transcript" in input && (input.transcript.trim() || input.recordingUrl)) {
+    answer = {
+      kind: "voice",
+      transcript: input.transcript.trim(),
+      ...(input.recordingUrl ? { recordingUrl: input.recordingUrl } : {}),
+    };
   }
 
   if (!answer) {
@@ -152,4 +166,14 @@ export function advanceScript(
   }
 
   return nextStep(steps, state.stepIndex + 1, { ...state, answers }, ctx);
+}
+
+/** The action for the step the script is waiting on (used to repeat it, e.g. after a duplicate webhook). */
+export function currentAction(steps: Step[], state: ScriptState): ScriptAction {
+  const step = steps[state.stepIndex];
+  if (state.finished || !step) {
+    const closing = steps.find((s) => s.template.key === "closing");
+    return { type: "hangup", text: closing?.text ?? "", audioUrl: closing?.template.audioUrl ?? null };
+  }
+  return actionFor(step);
 }

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CONDITIONS } from "@/lib/risk/schema";
-import type { AnswerType, QuestionTemplate } from "./script";
-import type { CallJob, CallRepository, CallResult, Condition } from "./types";
+import type { AnswerType, QuestionTemplate, ScriptState } from "./script";
+import type { CallJob, CallResult, Condition, LiveCall, LiveCallRepository } from "./types";
 
 const isCondition = (c: unknown): c is Condition => (CONDITIONS as readonly unknown[]).includes(c);
 
@@ -11,7 +11,7 @@ function check<T>(res: { data: T; error: { message: string } | null }, what: str
 }
 
 /** CallRepository backed by Supabase. Must be given a service-role client. */
-export class SupabaseCallRepository implements CallRepository {
+export class SupabaseCallRepository implements LiveCallRepository {
   constructor(private readonly db: SupabaseClient) {}
 
   async enqueueDueCalls(now: Date, ignoreSchedule: boolean): Promise<number> {
@@ -86,12 +86,12 @@ export class SupabaseCallRepository implements CallRepository {
       check(
         await this.db
           .from("question_templates")
-          .select("question_key, answer_type, prompt_text, options, sort_order")
+          .select("question_key, answer_type, prompt_text, options, sort_order, audio_url")
           .eq("language_code", lang)
           .is("condition_code", null)
           .eq("is_active", true),
         "load questions",
-      ) as { question_key: string; answer_type: AnswerType; prompt_text: string; options: Record<string, string>; sort_order: number }[];
+      ) as { question_key: string; answer_type: AnswerType; prompt_text: string; options: Record<string, string>; sort_order: number; audio_url: string | null }[];
 
     let rows = await load(languageCode);
     if (rows.length === 0 && languageCode !== "en") rows = await load("en");
@@ -101,10 +101,43 @@ export class SupabaseCallRepository implements CallRepository {
       text: r.prompt_text,
       options: r.options,
       sortOrder: r.sort_order,
+      audioUrl: r.audio_url,
     }));
   }
 
   async recordResult(result: CallResult): Promise<void> {
     check(await this.db.rpc("record_call_result", { p_result: result }), "record_call_result");
+  }
+
+  async markDialing(callId: string, providerCallId: string): Promise<void> {
+    check(
+      await this.db.from("calls").update({ status: "ringing", provider: "africastalking", provider_call_id: providerCallId }).eq("id", callId),
+      "mark dialing",
+    );
+  }
+
+  async findLiveCall(sessionId: string, clientRequestId: string | null): Promise<LiveCall | null> {
+    const cols = "id, status, script_state, started_at";
+    let row = check(
+      await this.db.from("calls").select(cols).eq("provider", "africastalking").eq("provider_call_id", sessionId).maybeSingle(),
+      "find call",
+    ) as { id: string; status: string; script_state: ScriptState | null; started_at: string | null } | null;
+    if (!row && clientRequestId && /^[0-9a-f-]{36}$/i.test(clientRequestId)) {
+      row = check(
+        await this.db.from("calls").select(cols).eq("provider", "africastalking").eq("id", clientRequestId).maybeSingle(),
+        "find call",
+      ) as typeof row;
+    }
+    return row ? { callId: row.id, status: row.status, scriptState: row.script_state, startedAt: row.started_at } : null;
+  }
+
+  async saveScriptState(callId: string, state: ScriptState, startedAt?: Date): Promise<void> {
+    check(
+      await this.db
+        .from("calls")
+        .update({ script_state: state, status: "in_progress", ...(startedAt ? { started_at: startedAt.toISOString() } : {}) })
+        .eq("id", callId),
+      "save script state",
+    );
   }
 }
