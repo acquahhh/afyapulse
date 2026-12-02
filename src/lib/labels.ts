@@ -33,6 +33,8 @@ export const QUESTION_LABEL: Record<string, string> = {
   appointment_barrier: "What might stop them",
   wellbeing: "How they feel (spoken)",
   callback: "Wants a call back",
+  new_problem: "New health problem",
+  closing: "Goodbye message",
 };
 
 export const ANSWER_LABEL: Record<string, string> = {
