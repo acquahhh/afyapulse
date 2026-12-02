@@ -10,3 +10,8 @@ coverage/
 .DS_Store
 supabase/.branches
 supabase/.temp
+.next
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
