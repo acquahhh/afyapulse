@@ -63,9 +63,9 @@ export function assessRisk(x: CheckInExtraction): RiskAssessment {
 
   // Symptoms
   for (const s of x.symptoms) {
-    if (RED_FLAG.has(s)) raise("emergency", "red_flag_symptom", `Red-flag symptom: ${s}`);
-    else if (WARNING.has(s)) raise("urgent", "symptom_reported", `Warning symptom: ${s}`);
-    else raise("follow_up", "symptom_reported", `Symptom reported: ${s}`);
+    if (RED_FLAG.has(s)) raise("emergency", "red_flag_symptom", `Red-flag symptom: ${s.replaceAll("_", " ")}`);
+    else if (WARNING.has(s)) raise("urgent", "symptom_reported", `Warning symptom: ${s.replaceAll("_", " ")}`);
+    else raise("follow_up", "symptom_reported", `Symptom reported: ${s.replaceAll("_", " ")}`);
   }
 
   if (x.urgent_phrase_detected) raise("emergency", "urgent_phrase", "Patient used an urgent phrase");
