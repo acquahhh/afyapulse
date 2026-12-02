@@ -4,6 +4,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(10);
 
+-- Start from an empty dataset (demo seed is removed inside this transaction only).
+truncate public.organizations cascade;
+delete from auth.users;
+
 select is((select count(*)::int from information_schema.tables
            where table_schema = 'public' and table_type = 'BASE TABLE'), 23, 'schema has 23 tables');
 select is((select count(*)::int from pg_tables where schemaname = 'public' and not rowsecurity), 0,

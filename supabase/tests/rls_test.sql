@@ -4,6 +4,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(30);
 
+-- Start from an empty dataset (demo seed is removed inside this transaction only).
+truncate public.organizations cascade;
+delete from auth.users;
+
 -- ---------------------------------------------------------------------------
 -- Seed (as the migration owner; RLS does not apply here)
 --   Hospital 1: admin1, worker1a (-> patient P1a), worker1b (-> patient P1b)

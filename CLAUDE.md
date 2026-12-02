@@ -49,14 +49,20 @@ questions, and sends structured results and alerts to their hospital.
 - VERIFIED: migrations apply with `supabase db reset`; `npm run db:test` runs 40 pgTAP
   tests (`supabase/tests/`) proving RLS across two hospitals / three workers and the
   integrity rules below.
-- NOT BUILT: Next.js app, auth pages, role-protected routes, dashboards, weekly call
-  scheduler, mock call engine, notifications (Brevo), README.
+- DONE (Slice 2, Dec 2026): Next.js 16 app (App Router, TS strict, Tailwind v4, shadcn/ui
+  components copied into `src/components/ui`), Supabase auth (email + password, no public
+  sign-up), role-protected routes `/admin`, `/hospital`, `/worker` enforced in `src/proxy.ts`
+  (Next 16's renamed middleware) AND in each area's layout via `requireRole()`. Basic
+  dashboards per role. Local demo accounts in `supabase/seed.sql`. Playwright e2e in `e2e/`.
+- NOT BUILT: full dashboards (patient enrolment, alert triage), weekly call scheduler,
+  mock call engine, LLM extraction, notifications (Brevo).
 - Plan: 24 phases total, built in small verified slices.
 
 ## How to work in this repo
-- Build one slice at a time. After every slice: run `npm run typecheck`, `npx vitest run`,
-  and (for DB changes) `supabase db reset`. Fix all errors before moving on.
-- Next slice after verifying the DB: Next.js scaffold + Supabase auth + role-protected routes.
+- Build one slice at a time. After every slice: run `npm run typecheck`, `npm run lint`,
+  `npx vitest run`, and (for DB changes) `npm run db:reset` + `npm run db:test`.
+  For UI/auth changes also `npm run test:e2e`. Fix all errors before moving on.
+- TypeScript is pinned to 6.0.x because typescript-eslint does not support TS 7 yet.
 - RLS must be tested with at least two hospitals and two workers: a worker must not see
   another worker's patients; a hospital admin must not see another hospital.
 - Keep secrets in `.env.local` (git-ignored). Update `.env.example` when adding a variable.
