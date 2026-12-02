@@ -19,9 +19,10 @@ try { Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$Port/login" -Ti
 catch { Write-Host "The app is not answering on port $Port. Start it with 'npm run dev' (check which port it prints) and try again." -ForegroundColor Red; exit 1 }
 
 # Start the tunnel in its own window and read its address from the log.
-$log = Join-Path $env:TEMP "afyapulse-tunnel.log"
-Remove-Item $log -ErrorAction SilentlyContinue
+# Stop any old tunnel first (its address is dead after a restart), then log to a fresh file.
 Get-Process cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 2
+$log = Join-Path $env:TEMP ("afyapulse-tunnel-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log")
 Start-Process cloudflared -ArgumentList @("tunnel", "--url", "http://localhost:$Port", "--logfile", "`"$log`"") -WindowStyle Minimized | Out-Null
 
 Write-Host "Starting tunnel..."
@@ -29,7 +30,7 @@ $url = $null
 for ($i = 0; $i -lt 40 -and -not $url; $i++) {
   Start-Sleep -Seconds 1
   if (Test-Path $log) {
-    $m = Select-String -Path $log -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1
+    $m = Select-String -Path $log -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -Last 1
     if ($m) { $url = $m.Matches[0].Value }
   }
 }
