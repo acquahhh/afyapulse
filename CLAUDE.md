@@ -112,8 +112,8 @@ questions, and sends structured results and alerts to their hospital.
   publicly (no personal data) at `/api/audio/<lang>/<key>`; the call engine turns
   `audio_path` into `${PUBLIC_BASE_URL}/api/audio/...` (https only), so Kinyarwanda calls
   become possible once every question is recorded.
-- BUILT, NOT YET VERIFIED (Slice 9, Dec 2026, branch close-live-call-gaps; typecheck, lint and
-  tests not run yet): (1) live calls go through `TelephonyProvider`
+- DONE (Slice 9, Dec 2026, merged from close-live-call-gaps; verified 11 Dec: typecheck, lint,
+  81 unit, 119 pgTAP, 35 e2e all pass): (1) live calls go through `TelephonyProvider`
   (`src/lib/telephony/africastalking/provider.ts`, `getTelephonyProvider()` in
   `src/lib/calls/providers.ts`); the voice webhook still uses AT XML directly. (2) Schedule:
   `.github/workflows/check-in-calls.yml` calls `/api/cron/calls` every 15 min (Vercel Hobby cron
