@@ -58,13 +58,3 @@ export function getVoiceProviderMode(env: Record<string, string | undefined> = p
   if (mode !== "mock" && mode !== "live") throw new Error(`Invalid VOICE_PROVIDER_MODE: ${mode}`);
   return mode;
 }
-
-export function getProviders(env: Record<string, string | undefined> = process.env): {
-  telephony: TelephonyProvider;
-  speech: SpeechProvider;
-} {
-  if (getVoiceProviderMode(env) === "live") {
-    throw new Error("Live voice providers are not configured yet; use VOICE_PROVIDER_MODE=mock");
-  }
-  return { telephony: new MockTelephonyProvider(), speech: new MockSpeechProvider() };
-}
