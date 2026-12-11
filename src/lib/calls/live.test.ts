@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MockVoiceAnswerExtractor } from "@/lib/ai/mock";
-import type { AfricasTalkingClient } from "@/lib/telephony/africastalking/client";
+import { MockSpeechProvider, MockTelephonyProvider } from "@/lib/telephony/mock";
+import type { TelephonyProvider } from "@/lib/telephony/types";
 import type { VoiceCallback } from "@/lib/telephony/africastalking/callback";
 import { EN_TEMPLATES } from "./__fixtures__/templates";
 import { handleVoiceCallback, missingAudio, startLiveCalls, type LiveConfig } from "./live";
@@ -116,11 +117,88 @@ describe("startLiveCalls", () => {
 
     const { repo, results } = memoryRepo();
     repo.loadJob = async () => rwJob;
-    let dialled = false;
-    const client = { placeCall: async () => ((dialled = true), { ok: true, sessionId: "x" }) } as unknown as AfricasTalkingClient;
-    const summary = await startLiveCalls(repo, client, { now });
-    expect(dialled).toBe(false);
+    const telephony = new MockTelephonyProvider();
+    const summary = await startLiveCalls(repo, telephony, { now, webhookUrl: "https://afya.example/api/voice/africastalking" });
+    expect(telephony.placed).toHaveLength(0);
     expect(summary.calls[0]?.status).toBe("cancelled");
     expect(results[0]?.alerts).toEqual([{ alert_type: "manual_review", priority: "follow_up" }]);
+  });
+});
+
+describe("startLiveCalls through the telephony provider", () => {
+  it("dials through the provider and marks the call as dialling", async () => {
+    const { repo } = memoryRepo();
+    const dialling: [string, string][] = [];
+    repo.markDialing = async (callId, providerCallId) => {
+      dialling.push([callId, providerCallId]);
+    };
+    const telephony = new MockTelephonyProvider();
+    const summary = await startLiveCalls(repo, telephony, { now, webhookUrl: "https://afya.example/api/voice/africastalking" });
+    expect(telephony.placed).toEqual([
+      { callId: "c1", toPhone: "+250788100001", languageCode: "en", webhookUrl: "https://afya.example/api/voice/africastalking" },
+    ]);
+    expect(dialling).toEqual([["c1", "mock_c1"]]);
+    expect(summary.calls).toEqual([{ callId: "c1", status: "ringing" }]);
+  });
+
+  it("saves a failed call when the provider can't queue it", async () => {
+    const { repo, results } = memoryRepo();
+    const telephony: TelephonyProvider = {
+      name: "down",
+      placeCall: async () => ({ providerCallId: "", status: "failed", error: "InsufficientBalance" }),
+      hangUp: async () => {},
+      parseWebhook: async () => {
+        throw new Error("unused");
+      },
+    };
+    const summary = await startLiveCalls(repo, telephony, { now, webhookUrl: "https://afya.example/api/voice/africastalking" });
+    expect(results[0]?.status).toBe("failed");
+    expect(results[0]?.failure_reason).toBe("InsufficientBalance");
+    expect(summary.calls[0]?.error).toBe("InsufficientBalance");
+  });
+});
+
+describe("speech-to-text after a live call", () => {
+  async function runCallWithRecording(stt: Parameters<typeof handleVoiceCallback>[6]) {
+    const { repo, results } = memoryRepo();
+    const send = (o: Partial<VoiceCallback>, step: string | null) =>
+      handleVoiceCallback(repo, extractor, cb(o), { step }, config, now, stt);
+    let xml = await send({}, null);
+    for (let i = 0; i < 12 && !xml.includes("Thank you"); i++) {
+      const step = stepOf(xml);
+      xml = xml.includes("<Record")
+        ? await send({ recordingUrl: "https://rec.example/a.mp3" }, step)
+        : await send({ digits: xml.includes("Callback?") ? "2" : "1" }, step);
+    }
+    await send({ active: false, durationSeconds: 80 }, null);
+    return results[0]!;
+  }
+
+  it("uses the transcript so no one has to listen to the recording", async () => {
+    const r = await runCallWithRecording({
+      provider: new MockSpeechProvider("I am feeling well this week."),
+      languages: new Set(["en"]),
+      minConfidence: 0.6,
+    });
+    expect(r.transcript).toEqual({ language_code: "en", text: "I am feeling well this week.", confidence: 1 });
+    expect(r.assessment?.reasons ?? []).not.toContain("Listen to the patient's recorded answer");
+    expect(r.recording_url).toBe("https://rec.example/a.mp3");
+  });
+
+  it("without speech-to-text a person is asked to listen (the free default)", async () => {
+    const r = await runCallWithRecording(null);
+    expect(r.transcript).toBeNull();
+    expect(r.assessment?.reasons).toContain("Listen to the patient's recorded answer");
+    expect(r.alerts.map((a) => a.alert_type)).toContain("manual_review");
+  });
+
+  it("skips languages that are not switched on", async () => {
+    const r = await runCallWithRecording({
+      provider: new MockSpeechProvider("I am feeling well this week."),
+      languages: new Set(["rw"]),
+      minConfidence: 0.6,
+    });
+    expect(r.transcript).toBeNull();
+    expect(r.assessment?.reasons).toContain("Listen to the patient's recorded answer");
   });
 });

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { handleVoiceCallback } from "@/lib/calls/live";
-import { getVoiceExtractor } from "@/lib/calls/providers";
+import { getSpeechToText, getVoiceExtractor } from "@/lib/calls/providers";
 import { SupabaseCallRepository } from "@/lib/calls/supabase-repo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseVoiceCallback } from "@/lib/telephony/africastalking/callback";
@@ -18,6 +18,16 @@ function tokenOk(given: string | null): boolean {
   const a = Buffer.from(given);
   const b = Buffer.from(secret);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** A speech-to-text setup mistake must never stop a call: log it and let a person listen instead. */
+function speechToTextOrNull() {
+  try {
+    return getSpeechToText();
+  } catch (e) {
+    console.error("speech-to-text is misconfigured", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 /**
@@ -49,6 +59,7 @@ export async function POST(request: NextRequest) {
       { step: params.get("step") },
       { publicBaseUrl, callbackToken: process.env.AT_CALLBACK_TOKEN! },
       () => new Date(),
+      speechToTextOrNull(),
     );
     return xml(body);
   } catch (e) {

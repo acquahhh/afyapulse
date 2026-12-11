@@ -1,9 +1,10 @@
 import type { VoiceAnswerExtractor } from "@/lib/ai/types";
-import type { AfricasTalkingClient } from "@/lib/telephony/africastalking/client";
 import { statusForUnansweredCall, type VoiceCallback } from "@/lib/telephony/africastalking/callback";
 import { buildVoiceResponse, type Prompt, type VoiceAction } from "@/lib/telephony/africastalking/xml";
+import type { TelephonyProvider } from "@/lib/telephony/types";
 import { buildCallResult, scriptContextFor } from "./engine";
 import { advanceScript, buildScript, currentAction, startScript, type PatientInput, type ScriptAction } from "./script";
+import { transcribeRecordedAnswers, type SpeechToText } from "./transcribe";
 import type { CallJob, CallResult, LiveCallRepository } from "./types";
 
 /** Languages Africa's Talking can read aloud with text-to-speech. Others need recorded audio. */
@@ -34,11 +35,11 @@ export interface LiveRunSummary {
   calls: { callId: string; status: string; error?: string }[];
 }
 
-/** Scheduler entry point in live mode: create due calls and ask Africa's Talking to dial them. */
+/** Scheduler entry point in live mode: create due calls and ask the telephony provider to dial them. */
 export async function startLiveCalls(
   repo: LiveCallRepository,
-  client: AfricasTalkingClient,
-  opts: { now: () => Date; limit?: number },
+  telephony: TelephonyProvider,
+  opts: { now: () => Date; webhookUrl: string; limit?: number },
 ): Promise<LiveRunSummary> {
   const now = opts.now();
   const enqueued = await repo.enqueueDueCalls(now, false);
@@ -58,13 +59,19 @@ export async function startLiveCalls(
         summary.calls.push({ callId, status: "cancelled", error: `No recording for: ${missing.join(", ")}` });
         continue;
       }
-      const placed = await client.placeCall(job.phone, callId);
-      if (!placed.ok) {
-        await repo.recordResult(emptyResult(callId, "failed", placed.reason, opts.now()));
-        summary.calls.push({ callId, status: "failed", error: placed.reason });
+      const placed = await telephony.placeCall({
+        callId,
+        toPhone: job.phone,
+        languageCode: job.languageCode,
+        webhookUrl: opts.webhookUrl,
+      });
+      if (placed.status !== "queued" || !placed.providerCallId) {
+        const reason = placed.error ?? "call was not queued";
+        await repo.recordResult(emptyResult(callId, "failed", reason, opts.now()));
+        summary.calls.push({ callId, status: "failed", error: reason });
         continue;
       }
-      await repo.markDialing(callId, placed.sessionId);
+      await repo.markDialing(callId, placed.providerCallId);
       summary.calls.push({ callId, status: "ringing" });
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);
@@ -105,7 +112,8 @@ const EMPTY = buildVoiceResponse([]);
 /**
  * Handle one Africa's Talking voice webhook. Returns the XML to send back.
  * - while the call is active: advance the script with the patient's input and return the next prompt
- * - when the call has ended: build and save the result (or mark it unanswered so it is retried)
+ * - when the call has ended: turn recorded answers into text (when speech-to-text is set up),
+ *   then build and save the result (or mark it unanswered so it is retried)
  */
 export async function handleVoiceCallback(
   repo: LiveCallRepository,
@@ -114,6 +122,7 @@ export async function handleVoiceCallback(
   query: { step: string | null },
   config: LiveConfig,
   now: () => Date,
+  stt: SpeechToText | null = null,
 ): Promise<string> {
   const call = await repo.findLiveCall(cb.sessionId, cb.clientRequestId);
   // Not a call we placed, or already finished: say nothing.
@@ -158,7 +167,8 @@ export async function handleVoiceCallback(
     return EMPTY;
   }
 
-  const state = call.scriptState;
+  // Speech-to-text runs here, after the call, so the patient never waits for it.
+  const state = await transcribeRecordedAnswers(call.scriptState, job.languageCode, stt);
   const startedAt = call.startedAt ? new Date(call.startedAt) : endedAt;
   const result = await buildCallResult(job, state, {
     providerCallId: cb.sessionId,

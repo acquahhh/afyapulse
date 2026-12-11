@@ -62,6 +62,30 @@ the voice callback URL of your number in the Africa's Talking dashboard to
 `<PUBLIC_BASE_URL>/api/voice/africastalking?token=<AT_CALLBACK_TOKEN>`.
 Kinyarwanda patients are only called once every Kinyarwanda prompt has a recording (`audio_url`).
 
+## Start the weekly calls on a schedule
+
+`.github/workflows/check-in-calls.yml` asks the deployed app every 15 minutes to place the calls
+that are due. It is free and works on Vercel's free plan, whose own cron jobs can only run once a day.
+In GitHub, open the repository's Settings > Secrets and variables > Actions and add:
+
+| Secret | Value |
+| --- | --- |
+| `AFYAPULSE_URL` | The app's public https address, with no trailing slash |
+| `CRON_SECRET` | The same value as `CRON_SECRET` in the app's environment |
+
+Until both are set, each run does nothing. To try it at once, open the Actions tab, pick
+"Check-in calls" and press "Run workflow".
+
+## Turn spoken answers into text (optional)
+
+By default (`SPEECH_PROVIDER=none`, free) a health worker listens to each recorded answer.
+To transcribe them, run or rent a speech-to-text service that takes
+`POST {"audioUrl": "...", "languageCode": "en"}` and answers `{"text": "...", "confidence": 0.9}`,
+then in `.env.local` set `SPEECH_PROVIDER=http`, `STT_URL` (https) and, if it needs one, `STT_TOKEN`.
+Only English is transcribed until you add `rw` to `STT_LANGUAGES`. Transcripts below
+`STT_MIN_CONFIDENCE` (default 0.6) are ignored and a person listens instead. A setup mistake
+never stops a call: the recording is kept for a person to listen to.
+
 ## Checks
 
 | Command | What it checks |
