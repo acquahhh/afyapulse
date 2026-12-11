@@ -86,6 +86,17 @@ Only English is transcribed until you add `rw` to `STT_LANGUAGES`. Transcripts b
 `STT_MIN_CONFIDENCE` (default 0.6) are ignored and a person listens instead. A setup mistake
 never stops a call: the recording is kept for a person to listen to.
 
+## Supabase in the cloud (supabase.com)
+
+1. Create a project on supabase.com (keep the database password somewhere safe).
+2. Link this folder to it and apply the database design (no demo data is sent):
+   `npx supabase login`, then `npm run db:link -- --project-ref <your-project-ref>`, then `npm run db:push`.
+3. In the Supabase dashboard: Authentication -> Sign In / Providers -> turn OFF "Allow new users to sign up".
+4. Put the cloud Project URL, publishable key and secret key in `.env.local` (back up the local one first).
+5. Create the first super admin: `npm run admin:create -- you@example.com "Your Name"`.
+
+Free projects pause after a period of inactivity and have no automatic backups: fine for demos, not for real patients.
+
 ## Checks
 
 | Command | What it checks |

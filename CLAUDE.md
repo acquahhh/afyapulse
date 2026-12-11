@@ -127,6 +127,9 @@ questions, and sends structured results and alerts to their hospital.
 - Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Claude
   behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.
   MVP uses pre-recorded prompts + keypad answers. Do NOT use Tavily (web search; privacy).
+- Auth: public sign-up DISABLED (`supabase/config.jsonc` enable_signup=false, min password 10);
+  staff are created only by admins (service-role admin API). Cloud setup steps in README;
+  `npm run admin:create` makes the first super admin on an empty project.
 - Plan: 24 phases total, built in small verified slices.
 
 ## How to work in this repo
