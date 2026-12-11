@@ -32,7 +32,13 @@ export interface ScriptContext {
 
 export type Answer =
   | { kind: "dtmf"; digit: string; value: string }
-  | { kind: "voice"; transcript: string; recordingUrl?: string }
+  | {
+      kind: "voice";
+      transcript: string;
+      recordingUrl?: string;
+      /** Speech-to-text confidence (0-1) when the text was made from the recording. */
+      confidence?: number;
+    }
   | { kind: "none" };
 
 export type ScriptAction =

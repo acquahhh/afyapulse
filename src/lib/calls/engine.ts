@@ -91,6 +91,7 @@ export async function buildCallResult(
   const wellbeing = state.answers.wellbeing;
   const transcriptText = wellbeing?.kind === "voice" ? wellbeing.transcript : "";
   const answerRecording = wellbeing?.kind === "voice" ? (wellbeing.recordingUrl ?? null) : null;
+  const transcriptConfidence = wellbeing?.kind === "voice" ? (wellbeing.confidence ?? 1) : 1;
 
   const common = {
     call_id: job.callId,
@@ -101,7 +102,7 @@ export async function buildCallResult(
     duration_seconds: Math.max(0, Math.round((meta.endedAt.getTime() - meta.startedAt.getTime()) / 1000)),
     recording_url: meta.recordingUrl ?? answerRecording,
     responses,
-    transcript: transcriptText ? { language_code: job.languageCode, text: transcriptText, confidence: 1 } : null,
+    transcript: transcriptText ? { language_code: job.languageCode, text: transcriptText, confidence: transcriptConfidence } : null,
     assessment: null,
     alerts: [] as CallResult["alerts"],
   };

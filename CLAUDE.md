@@ -112,8 +112,18 @@ questions, and sends structured results and alerts to their hospital.
   publicly (no personal data) at `/api/audio/<lang>/<key>`; the call engine turns
   `audio_path` into `${PUBLIC_BASE_URL}/api/audio/...` (https only), so Kinyarwanda calls
   become possible once every question is recorded.
-- NOT BUILT: invite emails (Brevo), editing patient details/medications, speech-to-text for
-  recorded answers, notifications (Brevo).
+- BUILT, NOT YET VERIFIED (Slice 9, Dec 2026, branch close-live-call-gaps; typecheck, lint and
+  tests not run yet): (1) live calls go through `TelephonyProvider`
+  (`src/lib/telephony/africastalking/provider.ts`, `getTelephonyProvider()` in
+  `src/lib/calls/providers.ts`); the voice webhook still uses AT XML directly. (2) Schedule:
+  `.github/workflows/check-in-calls.yml` calls `/api/cron/calls` every 15 min (Vercel Hobby cron
+  is once a day only); secrets AFYAPULSE_URL + CRON_SECRET; prints only the HTTP status.
+  (3) Speech-to-text behind `SpeechProvider`: `SPEECH_PROVIDER=none` (default) | `http`
+  (`src/lib/telephony/http-speech.ts`); runs after the call ends (`src/lib/calls/transcribe.ts`),
+  only for `STT_LANGUAGES` (default en), ignores confidence < `STT_MIN_CONFIDENCE` (0.6); any
+  failure keeps the recording for manual review.
+- NOT BUILT: invite emails (Brevo), editing patient details/medications, notifications (Brevo),
+  a speech-to-text server (the app only calls one).
 - Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Claude
   behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.
   MVP uses pre-recorded prompts + keypad answers. Do NOT use Tavily (web search; privacy).
