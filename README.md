@@ -6,8 +6,8 @@ See `CLAUDE.md` for the project brief and safety rules.
 ## For reviewers
 
 - **Live site:** https://afyapulse-eight.vercel.app. It is for hospital staff, so there is no public
-  sign-up and its database starts empty. Running it locally (below) gives you demo hospitals,
-  patients and staff logins.
+  sign-up. It holds only fake demo data; use the reviewer login shared with the submission.
+  Running it locally (below) gives you more demo hospitals, patients and staff logins.
 - **Run it locally:** you need Node 20+ and Docker Desktop, and no API keys or
   accounts. Phone calls are simulated (mock mode), so nothing real is dialled and nothing is billed.
 
@@ -120,6 +120,11 @@ never stops a call: the recording is kept for a person to listen to.
 3. In the Supabase dashboard: Authentication -> Sign In / Providers -> turn OFF "Allow new users to sign up".
 4. Put the cloud Project URL, publishable key and secret key in `.env.local` (back up the local one first).
 5. Create the first super admin: `npm run admin:create -- you@example.com "Your Name"`.
+
+6. Optional, for a public demo: `npm run demo:live` adds clearly fake demo data (one hospital, four
+   patients with phone numbers from a range reserved for TV and film) and two reviewer logins, then runs
+   one round of simulated calls so the dashboards have alerts. It prints each password once; share them
+   privately, never in this repository.
 
 Free projects pause after a period of inactivity and have no automatic backups: fine for demos, not for real patients.
 

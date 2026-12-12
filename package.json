@@ -19,6 +19,7 @@
     "ai:try": "tsx --env-file=.env.local scripts/try-ai.ts",
     "tunnel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-tunnel.ps1",
     "admin:create": "tsx --env-file=.env.local scripts/create-super-admin.ts",
+    "demo:live": "tsx --env-file=.env.local scripts/seed-live-demo.ts",
     "db:push": "supabase db push --remote",
     "db:link": "supabase link"
   },
