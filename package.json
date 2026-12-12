@@ -12,13 +12,14 @@
     "test": "vitest run",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
+    "env:local": "node scripts/setup-local-env.mjs",
     "db:test": "supabase test db",
     "test:e2e": "playwright test --trace off",
     "calls:run": "tsx --env-file=.env.local scripts/run-calls.ts",
     "ai:try": "tsx --env-file=.env.local scripts/try-ai.ts",
     "tunnel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-tunnel.ps1",
     "admin:create": "tsx --env-file=.env.local scripts/create-super-admin.ts",
-    "db:push": "supabase db push",
+    "db:push": "supabase db push --remote",
     "db:link": "supabase link"
   },
   "dependencies": {

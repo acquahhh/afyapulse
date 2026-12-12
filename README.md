@@ -3,6 +3,28 @@
 AI-assisted weekly check-in calls for patients with hypertension and diabetes.
 See `CLAUDE.md` for the project brief and safety rules.
 
+## For reviewers
+
+- **Live site:** https://afyapulse-eight.vercel.app. It is for hospital staff, so there is no public
+  sign-up and its database starts empty. Running it locally (below) gives you demo hospitals,
+  patients and staff logins.
+- **Run it locally:** you need Node 20+ and Docker Desktop, and no API keys or
+  accounts. Phone calls are simulated (mock mode), so nothing real is dialled and nothing is billed.
+
+```bash
+git clone https://github.com/acquahhh/afyapulse.git
+cd afyapulse
+npm install
+npm run db:start     # starts a local Supabase in Docker, with the database and demo data
+npm run env:local    # writes .env.local from the local Supabase (mock calls)
+npm run calls:run -- --now   # places one round of simulated check-in calls
+npm run dev
+```
+
+Then open http://localhost:3000 and sign in as `worker1a@afyapulse.test` with the password
+`AfyaPulse-dev-2026` to see the patients and the alerts the calls raised. Other demo logins are listed below.
+`npm test` runs the unit tests.
+
 ## Run it locally
 
 Needs Node 20+ and Docker Desktop (running).
@@ -19,7 +41,11 @@ npm run db:start
 npm run db:reset
 ```
 
-Create `.env.local` from `.env.example` and paste the `API_URL` and `ANON_KEY` shown by `npx supabase status`.
+```bash
+npm run env:local
+```
+
+This writes `.env.local` with the local Supabase URL and keys (from `npx supabase status`) and a random `CRON_SECRET`.
 
 ```bash
 npm run dev
@@ -35,7 +61,7 @@ Open http://localhost:3000. Demo accounts (local only), password `AfyaPulse-dev-
 
 ## Try a round of check-in calls (mock, no real phone calls)
 
-Add `SUPABASE_SERVICE_ROLE_KEY` (the "Secret" key from `npx supabase status`) and a `CRON_SECRET` to `.env.local`, then:
+With the `.env.local` from `npm run env:local`:
 
 ```bash
 npm run calls:run -- --now
