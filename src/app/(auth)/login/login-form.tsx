@@ -14,18 +14,18 @@ export function LoginForm({ next }: { next: string | undefined }) {
       {next ? <input type="hidden" name="next" value={next} /> : null}
       <div className="grid gap-2">
         <Label htmlFor="email">Email</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+        <Input className="h-11" id="email" name="email" type="email" autoComplete="email" required />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="password">Password</Label>
-        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+        <Input className="h-11" id="password" name="password" type="password" autoComplete="current-password" required />
       </div>
       {state.error ? (
         <p role="alert" className="text-destructive text-sm">
           {state.error}
         </p>
       ) : null}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" size="lg" disabled={pending} className="mt-2">
         {pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>
