@@ -21,8 +21,15 @@ npm run calls:run -- --now   # places one round of simulated check-in calls
 npm run dev
 ```
 
-Then open http://localhost:3000 and sign in as `worker1a@afyapulse.test` with the password
-`AfyaPulse-dev-2026` to see the patients and the alerts the calls raised. Other demo logins are listed below.
+Then open http://localhost:3000 and sign in with any of these demo logins. They work only on your
+local copy, and all use the password `AfyaPulse-dev-2026`:
+
+| Email | Role | What you'll see |
+| --- | --- | --- |
+| `super@afyapulse.test` | Super admin | All hospitals, adding hospitals and staff, prompt recordings |
+| `admin1@afyapulse.test` | Hospital admin (Kigali Central) | Patients, enrolment and staff for one hospital |
+| `worker1a@afyapulse.test` | Health worker | Assigned patients and the alerts the calls raised |
+
 `npm test` runs the unit tests.
 
 ## Run it locally
