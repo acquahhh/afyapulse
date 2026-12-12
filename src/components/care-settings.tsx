@@ -9,7 +9,7 @@ const initial: SimpleState = { error: null, done: null };
 
 function Feedback({ state }: { state: SimpleState }) {
   if (state.error) return <p className="text-destructive text-xs">{state.error}</p>;
-  if (state.done) return <p className="text-xs text-emerald-700">{state.done}</p>;
+  if (state.done) return <p className="text-primary text-xs">{state.done}</p>;
   return null;
 }
 

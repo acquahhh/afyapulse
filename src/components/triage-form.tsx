@@ -18,7 +18,7 @@ export function TriageForm({ callId, canAcknowledge }: { callId: string; canAckn
         rows={2}
         maxLength={2000}
         placeholder="e.g. Called the patient, referred to the health centre pharmacy"
-        className="border-input focus-visible:ring-ring/50 rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-[3px]"
+        className="border-input focus-visible:ring-ring/50 bg-background rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-[3px]"
       />
       <div className="flex flex-wrap gap-2">
         {canAcknowledge ? (
@@ -34,7 +34,7 @@ export function TriageForm({ callId, canAcknowledge }: { callId: string; canAckn
         </Button>
       </div>
       {state.error ? <p className="text-destructive text-sm">{state.error}</p> : null}
-      {state.done ? <p className="text-sm text-emerald-700">{state.done}</p> : null}
+      {state.done ? <p className="text-primary text-sm">{state.done}</p> : null}
     </form>
   );
 }

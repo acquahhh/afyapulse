@@ -3,27 +3,51 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * "Quiet clinical" theme. Colours follow the AfyaPulse Check logo:
+ * navy for the brand and text, a deeper shade of the logo teal for actions
+ * (dark enough for white text), and soft greys for the page and lines.
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.52 0.12 165);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.52 0.12 165);
+  --radius: 0.75rem;
+  --background: #ffffff;
+  --foreground: #0f1e2e;
+  --card: #ffffff;
+  --card-foreground: #0f1e2e;
+  --primary: #0b6e69;
+  --primary-foreground: #ffffff;
+  --secondary: #e6f2f1;
+  --secondary-foreground: #08524e;
+  --muted: #f4f6f7;
+  --muted-foreground: #5f6b78;
+  --accent: #e6f2f1;
+  --accent-foreground: #08524e;
+  --destructive: #a4161a;
+  --border: #e3e7eb;
+  --input: #d5dbe0;
+  --ring: #0b6e69;
+
+  /* Brand and status colours */
+  --brand-navy: #073176;
+  --brand-teal: #0a9a93;
+  --ground: #f4f6f7;
+  --line-soft: #eef1f3;
+  --ink-2: #4a5868;
+  --chip-emergency-bg: #fdecea;
+  --chip-emergency-fg: #a4161a;
+  --chip-urgent-bg: #fff1e0;
+  --chip-urgent-fg: #9a4a00;
+  --chip-follow-bg: #e8f0fb;
+  --chip-follow-fg: #1e4e9c;
+  --chip-routine-bg: #eaf4ec;
+  --chip-routine-fg: #2f6b3b;
+  --call-flagged: #d98a1c;
+  --call-missed-line: #b7c0c8;
 }
 
 @theme inline {
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -40,10 +64,15 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-teal: var(--brand-teal);
+  --color-ground: var(--ground);
+  --color-line-soft: var(--line-soft);
+  --color-ink-2: var(--ink-2);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius);
 }
 
 @layer base {
@@ -51,6 +80,17 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "ss01";
+  }
+}
+
+@layer components {
+  /* Small uppercase mono line used for dates, times and counts. */
+  .meta {
+    @apply font-mono text-[11px] font-medium tracking-[0.06em] uppercase text-muted-foreground;
+  }
+  .panel {
+    @apply bg-card rounded-xl border;
   }
 }

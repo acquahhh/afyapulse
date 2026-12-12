@@ -144,3 +144,13 @@ Free projects pause after a period of inactivity and have no automatic backups: 
 | `npm test` | Unit tests (risk engine, route rules) |
 | `npm run db:test` | Database tests: RLS and integrity rules |
 | `npm run test:e2e` | Browser tests: login, roles, call flow, alert triage. **Resets your local database first.** |
+
+## Design and credits
+
+The interface uses the "Quiet clinical" look: navy and teal from the AfyaPulse Check logo, soft grey page, white cards, and IBM Plex Sans / IBM Plex Mono.
+
+- Logo: `public/brand/afyapulse-mark.png`, with `src/app/icon.png` and `src/app/apple-icon.png` for browser and phone icons.
+- Theme colours live in `src/app/globals.css`.
+- UI components are based on [shadcn/ui](https://ui.shadcn.com) (MIT licence).
+- Layout reference: the "shadcn/ui kit" community edition on Figma by Obra Studio, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Fonts: [IBM Plex](https://github.com/IBM/plex) by IBM, under the SIL Open Font License 1.1, loaded with `next/font`.

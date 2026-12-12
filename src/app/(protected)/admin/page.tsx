@@ -1,4 +1,4 @@
-import { StatCard } from "@/components/app-shell";
+import { PageHeader, StatCard, StatStrip } from "@/components/app-shell";
 import { AddHospitalForm } from "@/components/staff-forms";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -15,19 +15,19 @@ export default async function AdminDashboard() {
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold">Platform overview</h1>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <PageHeader eyebrow="All hospitals" title="Platform overview" />
+      <StatStrip>
         <StatCard label="Hospitals" value={hospitals.data?.length ?? 0} />
         <StatCard label="Patients" value={patients.count ?? 0} />
         <StatCard label="Staff" value={staff.count ?? 0} />
-      </div>
+      </StatStrip>
       <AddHospitalForm organizations={(orgs.data ?? []).map((o) => ({ value: o.id, label: o.name }))} />
-      <section className="bg-background rounded-xl border">
-        <h2 className="border-b px-4 py-3 font-medium">Hospitals</h2>
-        <ul className="divide-y">
+      <section className="panel">
+        <h2 className="border-b px-5 py-4 text-base font-semibold">Hospitals</h2>
+        <ul className="divide-line-soft divide-y">
           {(hospitals.data ?? []).map((h) => (
-            <li key={h.id} className="px-4 py-3">
-              {h.name} <span className="text-muted-foreground text-sm">{h.district}</span>
+            <li key={h.id} className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-3">
+              <span className="font-medium">{h.name}</span> <span className="meta">{h.district}</span>
             </li>
           ))}
         </ul>

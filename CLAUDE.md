@@ -122,6 +122,11 @@ questions, and sends structured results and alerts to their hospital.
   (`src/lib/telephony/http-speech.ts`); runs after the call ends (`src/lib/calls/transcribe.ts`),
   only for `STT_LANGUAGES` (default en), ignores confidence < `STT_MIN_CONFIDENCE` (0.6); any
   failure keeps the recording for manual review.
+- DONE (design, Dec 2026, branch design/quiet-clinical): "Quiet clinical" restyle. Logo in
+  `public/brand/`, `src/app/icon.png`, `src/app/apple-icon.png`; theme in `src/app/globals.css`
+  (navy/teal from the logo, IBM Plex via next/font). Sidebar shell, sign-in, dashboards (KPI strip,
+  "Needs you today", patient list with a last-8-weeks call strip from `src/lib/calls/history.ts`),
+  patient call screen. Keep existing data-testids and link/button names: e2e tests use them.
 - NOT BUILT: invite emails (Brevo), editing patient details/medications, notifications (Brevo),
   a speech-to-text server (the app only calls one).
 - Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Claude
