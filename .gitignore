@@ -15,3 +15,6 @@ next-env.d.ts
 *.tsbuildinfo
 test-results/
 playwright-report/
+.env.local.bak
+# Written by `next dev`
+AGENTS.md
