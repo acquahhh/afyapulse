@@ -127,9 +127,17 @@ questions, and sends structured results and alerts to their hospital.
   (navy/teal from the logo, IBM Plex via next/font). Sidebar shell, sign-in, dashboards (KPI strip,
   "Needs you today", patient list with a last-8-weeks call strip from `src/lib/calls/history.ts`),
   patient call screen. Keep existing data-testids and link/button names: e2e tests use them.
+- DONE (Slice 10, Dec 2026): Twilio as a second live provider for testing (pilot stays Africa's
+  Talking). `VOICE_PROVIDER=africastalking|twilio`. `src/lib/telephony/twilio/` (client: POST
+  /2010-04-01/Accounts/{sid}/Calls.json with Url + StatusCallback per call; TwiML builder;
+  X-Twilio-Signature check, verified against Twilio's official npm package and its documented
+  example). `src/lib/calls/live.ts` is provider-neutral through `VoiceDialect` (AFRICAS_TALKING /
+  TWILIO: XML format, webhook URL, unanswered-status mapping); calls rows store the provider.
+  Webhook `/api/voice/twilio` signs over `${PUBLIC_BASE_URL}` + path + query, so PUBLIC_BASE_URL
+  must be the exact public address. Verified: 95 unit, 119 pgTAP, 37 e2e (incl. signed Twilio flow).
 - NOT BUILT: invite emails (Brevo), editing patient details/medications, notifications (Brevo),
   a speech-to-text server (the app only calls one).
-- Provider decisions: telephony = Africa's Talking (Twilio fallback); LLM = Claude
+- Provider decisions: telephony = Africa's Talking for the pilot, Twilio for testing now; LLM = Claude
   behind `VoiceAnswerExtractor`; Kinyarwanda speech must be tested on real recordings first.
   MVP uses pre-recorded prompts + keypad answers. Do NOT use Tavily (web search; privacy).
 - Auth: public sign-up DISABLED (`supabase/config.jsonc` enable_signup=false, min password 10);

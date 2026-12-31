@@ -86,6 +86,15 @@ then in `.env.local` set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=...`. Tr
 npm run ai:try -- "I have had chest pain since yesterday"
 ```
 
+## Real calls with Twilio (for testing)
+
+1. In Twilio: buy a phone number with Voice, and under Voice > Settings > Geo permissions allow calls to Rwanda (or wherever your test phones are). A trial account can only call numbers you have verified in Twilio, and plays a short trial notice first.
+2. Start the app and a tunnel (`npm run dev`, then `npm run tunnel`), so Twilio can reach `PUBLIC_BASE_URL`.
+3. In `.env.local` set `VOICE_PROVIDER_MODE=live`, `VOICE_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, then restart `npm run dev`.
+4. Enrol yourself as an English patient (your verified phone, today, a call time a few minutes ago) and run `npm run calls:run`.
+
+Nothing needs setting in the Twilio console: the app gives Twilio its webhook address with each call, and checks Twilio's signature on every request. To go back to Africa's Talking, set `VOICE_PROVIDER=africastalking`.
+
 ## Real calls with Africa's Talking
 
 Needs an Africa's Talking voice number and a public https address for this app.

@@ -1,19 +1,50 @@
 import type { VoiceAnswerExtractor } from "@/lib/ai/types";
 import { statusForUnansweredCall, type VoiceCallback } from "@/lib/telephony/africastalking/callback";
 import { buildVoiceResponse, type Prompt, type VoiceAction } from "@/lib/telephony/africastalking/xml";
+import { twilioUnansweredStatus } from "@/lib/telephony/twilio/callback";
+import { buildTwiml } from "@/lib/telephony/twilio/twiml";
 import type { TelephonyProvider } from "@/lib/telephony/types";
 import { buildCallResult, scriptContextFor } from "./engine";
 import { advanceScript, buildScript, currentAction, startScript, type PatientInput, type ScriptAction } from "./script";
 import { transcribeRecordedAnswers, type SpeechToText } from "./transcribe";
 import type { CallJob, CallResult, LiveCallRepository } from "./types";
 
-/** Languages Africa's Talking can read aloud with text-to-speech. Others need recorded audio. */
+/** Languages the phone providers can read aloud with text-to-speech. Others need recorded audio. */
 const TTS_LANGUAGES = new Set(["en"]);
 
 export interface LiveConfig {
   /** Public https base URL of this app, e.g. https://afyapulse.example.org */
   publicBaseUrl: string;
+  /** Africa's Talking only: secret token in the callback URL (Twilio signs its webhooks instead). */
   callbackToken: string;
+}
+
+/** What differs between phone providers while a call is running: the XML they read and our webhook URL. */
+export interface VoiceDialect {
+  provider: "africastalking" | "twilio";
+  render(actions: VoiceAction[]): string;
+  url(config: LiveConfig, callId: string, step: number, extra?: string): string;
+  unansweredStatus(cause: string | null): "no_answer" | "busy" | "failed";
+}
+
+export const AFRICAS_TALKING: VoiceDialect = {
+  provider: "africastalking",
+  render: buildVoiceResponse,
+  url: (config, _callId, step, extra = "") =>
+    `${config.publicBaseUrl}/api/voice/africastalking?token=${encodeURIComponent(config.callbackToken)}&step=${step}${extra}`,
+  unansweredStatus: statusForUnansweredCall,
+};
+
+export const TWILIO: VoiceDialect = {
+  provider: "twilio",
+  render: buildTwiml,
+  url: (config, callId, step, extra = "") =>
+    `${config.publicBaseUrl}/api/voice/twilio?step=${step}&callId=${encodeURIComponent(callId)}${extra}`,
+  unansweredStatus: twilioUnansweredStatus,
+};
+
+export function dialectFor(provider: string): VoiceDialect {
+  return provider === "twilio" ? TWILIO : AFRICAS_TALKING;
 }
 
 /** Prompts in this call that can't be spoken: no recording and no text-to-speech for the language. */
@@ -71,7 +102,7 @@ export async function startLiveCalls(
         summary.calls.push({ callId, status: "failed", error: reason });
         continue;
       }
-      await repo.markDialing(callId, placed.providerCallId);
+      await repo.markDialing(callId, placed.providerCallId, telephony.name);
       summary.calls.push({ callId, status: "ringing" });
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);
@@ -86,10 +117,15 @@ function promptFor(action: ScriptAction): Prompt {
   return action.audioUrl ? { play: action.audioUrl } : { say: action.text };
 }
 
-/** Turn a script action into Africa's Talking XML. `step` lets us spot repeated or stale webhooks. */
-export function actionToXml(action: ScriptAction, step: number, config: LiveConfig): string {
-  const url = (extra = "") =>
-    `${config.publicBaseUrl}/api/voice/africastalking?token=${encodeURIComponent(config.callbackToken)}&step=${step}${extra}`;
+/** Turn a script action into the provider's XML. `step` lets us spot repeated or stale webhooks. */
+export function actionToXml(
+  action: ScriptAction,
+  step: number,
+  config: LiveConfig,
+  dialect: VoiceDialect = AFRICAS_TALKING,
+  callId = "",
+): string {
+  const url = (extra = "") => dialect.url(config, callId, step, extra);
   const prompt = promptFor(action);
   const actions: VoiceAction[] =
     action.type === "ask_dtmf"
@@ -104,13 +140,11 @@ export function actionToXml(action: ScriptAction, step: number, config: LiveConf
             { type: "redirect", url: url("&timeout=1") },
           ]
         : [{ type: "speak", prompt }];
-  return buildVoiceResponse(actions);
+  return dialect.render(actions);
 }
 
-const EMPTY = buildVoiceResponse([]);
-
 /**
- * Handle one Africa's Talking voice webhook. Returns the XML to send back.
+ * Handle one voice webhook (Africa's Talking or Twilio). Returns the XML to send back.
  * - while the call is active: advance the script with the patient's input and return the next prompt
  * - when the call has ended: turn recorded answers into text (when speech-to-text is set up),
  *   then build and save the result (or mark it unanswered so it is retried)
@@ -123,8 +157,10 @@ export async function handleVoiceCallback(
   config: LiveConfig,
   now: () => Date,
   stt: SpeechToText | null = null,
+  dialect: VoiceDialect = AFRICAS_TALKING,
 ): Promise<string> {
-  const call = await repo.findLiveCall(cb.sessionId, cb.clientRequestId);
+  const EMPTY = dialect.render([]);
+  const call = await repo.findLiveCall(cb.sessionId, cb.clientRequestId, dialect.provider);
   // Not a call we placed, or already finished: say nothing.
   if (!call || ["completed", "no_answer", "busy", "failed", "cancelled"].includes(call.status)) return EMPTY;
 
@@ -136,14 +172,14 @@ export async function handleVoiceCallback(
     if (!call.scriptState) {
       const { state, action } = startScript(steps, ctx);
       await repo.saveScriptState(call.callId, state, now());
-      return actionToXml(action, state.stepIndex, config);
+      return actionToXml(action, state.stepIndex, config, dialect, call.callId);
     }
     let state = call.scriptState;
     if (state.finished) return EMPTY;
 
     // A repeated or out-of-date webhook: repeat the current question, don't advance.
     if (query.step !== String(state.stepIndex)) {
-      return actionToXml(currentAction(steps, state), state.stepIndex, config);
+      return actionToXml(currentAction(steps, state), state.stepIndex, config, dialect, call.callId);
     }
 
     const input: PatientInput = cb.digits
@@ -154,14 +190,14 @@ export async function handleVoiceCallback(
     const next = advanceScript(steps, state, input, ctx);
     state = next.state;
     await repo.saveScriptState(call.callId, state);
-    return actionToXml(next.action, state.stepIndex, config);
+    return actionToXml(next.action, state.stepIndex, config, dialect, call.callId);
   }
 
   // The call has ended.
   const endedAt = now();
   if (!call.scriptState) {
     await repo.recordResult({
-      ...emptyResult(call.callId, statusForUnansweredCall(cb.hangupCause), cb.hangupCause ?? "not answered", endedAt),
+      ...emptyResult(call.callId, dialect.unansweredStatus(cb.hangupCause), cb.hangupCause ?? "not answered", endedAt),
       provider_call_id: cb.sessionId,
     });
     return EMPTY;

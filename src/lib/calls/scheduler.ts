@@ -2,7 +2,7 @@ import { getVoiceProviderMode } from "@/lib/telephony/mock";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runDueCalls } from "./engine";
 import { startLiveCalls } from "./live";
-import { getCallDialer, getTelephonyProvider, getVoiceExtractor } from "./providers";
+import { getCallDialer, getLiveVoiceProvider, getTelephonyProvider, getVoiceExtractor } from "./providers";
 import { SupabaseCallRepository } from "./supabase-repo";
 
 /** One scheduler run, in mock mode (whole call simulated) or live mode (the telephony provider dials). */
@@ -15,7 +15,8 @@ export async function runScheduler(opts: { ignoreSchedule: boolean }) {
     if (!publicBaseUrl) throw new Error("Live calls need PUBLIC_BASE_URL in the server environment.");
     const live = await startLiveCalls(repo, getTelephonyProvider(), {
       now,
-      webhookUrl: `${publicBaseUrl}/api/voice/africastalking`,
+      // Twilio is told this URL with each call; Africa's Talking uses the one set in its dashboard.
+      webhookUrl: `${publicBaseUrl}/api/voice/${getLiveVoiceProvider()}`,
     });
     return { mode: "live" as const, ...live };
   }

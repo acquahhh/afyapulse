@@ -120,22 +120,22 @@ export class SupabaseCallRepository implements LiveCallRepository {
     check(await this.db.rpc("record_call_result", { p_result: result }), "record_call_result");
   }
 
-  async markDialing(callId: string, providerCallId: string): Promise<void> {
+  async markDialing(callId: string, providerCallId: string, provider = "africastalking"): Promise<void> {
     check(
-      await this.db.from("calls").update({ status: "ringing", provider: "africastalking", provider_call_id: providerCallId }).eq("id", callId),
+      await this.db.from("calls").update({ status: "ringing", provider, provider_call_id: providerCallId }).eq("id", callId),
       "mark dialing",
     );
   }
 
-  async findLiveCall(sessionId: string, clientRequestId: string | null): Promise<LiveCall | null> {
+  async findLiveCall(sessionId: string, clientRequestId: string | null, provider = "africastalking"): Promise<LiveCall | null> {
     const cols = "id, status, script_state, started_at";
     let row = check(
-      await this.db.from("calls").select(cols).eq("provider", "africastalking").eq("provider_call_id", sessionId).maybeSingle(),
+      await this.db.from("calls").select(cols).eq("provider", provider).eq("provider_call_id", sessionId).maybeSingle(),
       "find call",
     ) as { id: string; status: string; script_state: ScriptState | null; started_at: string | null } | null;
     if (!row && clientRequestId && /^[0-9a-f-]{36}$/i.test(clientRequestId)) {
       row = check(
-        await this.db.from("calls").select(cols).eq("provider", "africastalking").eq("id", clientRequestId).maybeSingle(),
+        await this.db.from("calls").select(cols).eq("provider", provider).eq("id", clientRequestId).maybeSingle(),
         "find call",
       ) as typeof row;
     }
