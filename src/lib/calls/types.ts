@@ -76,7 +76,7 @@ export interface LiveCall {
 
 /** Extra storage needed when a provider drives the call through webhooks. */
 export interface LiveCallRepository extends CallRepository {
-  markDialing(callId: string, providerCallId: string): Promise<void>;
-  findLiveCall(sessionId: string, clientRequestId: string | null): Promise<LiveCall | null>;
+  markDialing(callId: string, providerCallId: string, provider?: string): Promise<void>;
+  findLiveCall(sessionId: string, clientRequestId: string | null, provider?: string): Promise<LiveCall | null>;
   saveScriptState(callId: string, state: ScriptState, startedAt?: Date): Promise<void>;
 }

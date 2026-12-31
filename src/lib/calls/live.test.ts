@@ -202,3 +202,39 @@ describe("speech-to-text after a live call", () => {
     expect(r.assessment?.reasons).toContain("Listen to the patient's recorded answer");
   });
 });
+
+describe("live call through Twilio webhooks", () => {
+  it("runs the script with TwiML and saves the result as a Twilio call", async () => {
+    const { TWILIO } = await import("./live");
+    const { results, repo } = memoryRepo();
+    const providers: string[] = [];
+    const find = repo.findLiveCall;
+    repo.findLiveCall = async (id, cr, provider) => {
+      providers.push(provider ?? "");
+      return find(id, cr, provider);
+    };
+    const send = (o: Partial<VoiceCallback>, step: string | null) =>
+      handleVoiceCallback(repo, extractor, cb(o), { step }, config, now, null, TWILIO);
+
+    let xml = await send({}, null);
+    expect(xml).toContain("<Gather");
+    expect(xml).toContain("/api/voice/twilio?step=0&amp;callId=c1");
+    for (let i = 0; i < 12 && !xml.includes("<Hangup/>"); i++) {
+      const step = xml.match(/step=(\d+)/)?.[1] ?? null;
+      xml = xml.includes("<Record") ? await send({ recordingUrl: "https://api.twilio.com/rec/RE1" }, step) : await send({ digits: "1" }, step);
+    }
+    expect(xml).toContain("<Hangup/>");
+
+    await send({ active: false, durationSeconds: 61, hangupCause: "completed" }, null);
+    expect(results[0]?.status).toBe("completed");
+    expect(results[0]?.duration_seconds).toBe(61);
+    expect(new Set(providers)).toEqual(new Set(["twilio"]));
+  });
+
+  it("an unanswered Twilio call is saved as no_answer", async () => {
+    const { TWILIO } = await import("./live");
+    const { results, repo } = memoryRepo();
+    await handleVoiceCallback(repo, extractor, cb({ active: false, hangupCause: "no-answer" }), { step: null }, config, now, null, TWILIO);
+    expect(results[0]?.status).toBe("no_answer");
+  });
+});
