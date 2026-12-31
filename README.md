@@ -1,7 +1,7 @@
 # AfyaPulse
 
 AI-assisted weekly check-in calls for patients with hypertension and diabetes.
-See `CLAUDE.md` for the project brief and safety rules.
+See `Brief code` for the project brief and safety rules.
 
 ## For reviewers
 
